@@ -170,7 +170,7 @@ test('open snapshot: forecasts, frozen target, still open', async () => {
   assert.match(text, /Expected net \+2\.8500 USDT Forecast · excl\. funding/);
   assert.match(text, /Expected return \+0\.5700% on notional/); assert.match(html, /cd-positive">\+0\.5700%/);
   assert.match(text, /Capital · planned 500\.00 USDT/); assert.match(text, /Leverage 3×/);
-  assert.match(text, /Holding · forecast 1h 30m/); assert.match(text, /Funding · forecast \+0\.3100 USDT/);
+  assert.match(text, /Holding · forecast 1h 30m/); assert.match(text, /Funding · forecast \+0\.31 USDT \+0\.06%/);
   assert.match(text, /Signal or target → actual fill/);
   assert.match(text, /Entry Signal 0\.842% Actual 0\.816% .*0\.026 pp worse vs signal/);
   assert.match(text, /Exit Target 0\.180% Actual \u2014 .*Position still open Pending/);
@@ -194,7 +194,7 @@ test('open snapshot: forecast tones, return basis, short holding', async () => {
   const loss = await open(encode(openV2({ n: -1.2, r: -0.0024, f: -0.05, rb: 'm', h: 0.25 }))), text = words(loss);
   assert.equal(attr(loss, 'data-event'), 'open'); assert.equal(attr(loss, 'data-result'), 'negative');
   assert.match(loss, /cd-amount cd-negative">\u22121\.2000/); assert.match(loss, /cd-negative">\u22120\.2400%/);
-  assert.match(loss, /cd-negative">\u22120\.0500/);
+  assert.match(loss, /cd-negative" style="white-space: nowrap">\u22120\.05 /);
   assert.match(text, /\u22120\.2400% on margin/); assert.ok(!text.includes('on notional'));
   assert.match(text, /Holding · forecast 15m/);
   assert.match(words(await open(encode(openV2({ h: 1 })))), /Holding · forecast 1h /);

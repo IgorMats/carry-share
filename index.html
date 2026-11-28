@@ -107,6 +107,7 @@
   dt { font-size: 11px; color: var(--dim); font-weight: 400; margin: 0 0 5px; }
   dd { margin: 0; font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .cd-unit { font-size: 10px; font-weight: 500; color: var(--dim); }
+  .cd-pct { margin-left: 3px; font-size: 9px; font-weight: 650; letter-spacing: 0; vertical-align: 5px; }
   .cd-positive { color: var(--green); }
   .cd-negative { color: var(--red); }
   .cd-unknown { color: var(--dim); }
@@ -263,8 +264,14 @@ const CarryDetails = (() => {
         // cs 'c' it is the target and the actual exit fill gap at the close.
         const cg = Array.isArray(d.cg) ? d.cg : [], at = t(d.ct), now = at != null ? n(cg[1]) : null;
         const closedNow = d.cs === 'c' && at != null;
+        // fn, on a refreshed link while open: the funding forecast at current
+        // rates, [evaluated at, next payment at, its net, notional of both legs].
+        const fn = Array.isArray(d.fn) ? d.fn : [];
+        const fundingNow = !closedNow && t(fn[0]) != null && t(fn[1]) != null && n(fn[2]) != null
+          ? { at: t(fn[0]), next: t(fn[1]), net: n(fn[2]), notional: t(fn[3]) } : null;
         return { ...base, version: 2, open: true, reason: null, closed: null, paired: true,
           ret: n(d.r), retBasis: d.rb === 'm' ? 'margin' : 'notional', retDigits: 4, funding: n(d.f), hours: hrs(d.h),
+          fundingNow,
           entered: t(d.e), firstFill: null, long: s(d.L), short: s(d.S),
           entryRef: n(g[0]), entryKind, entryFill: n(g[1]), firstLot: d.k === 1,
           exitRef: at != null && n(cg[0]) != null ? n(cg[0]) : target ? n(g[2]) : null, exitKind: target ? 'target' : null, exitParts: null,
@@ -443,6 +450,10 @@ const CarryDetails = (() => {
     const start = d.entered != null ? ['Opened', d.entered] : ['Entry started', d.opened];
     const zone = start[1] != null ? zoneName(start[1]) : 'PT';
     const netText = signed(d.net, 4), retText = signedPct(d.ret, d.retDigits);
+    // Live: the next payment at current rates and its share of the notional;
+    // older links keep the forecast frozen at entry, on the entry capital.
+    const fNow = d.fundingNow, fValue = fNow ? fNow.net : d.funding, fBase = fNow ? fNow.notional : d.capital;
+    const fShare = fValue != null && fBase > 0 ? signedPct(fValue / fBase, 2) : null;
 
     return '<article class="cd-window" data-event="open" data-result="' + result + '" aria-label="Open position details">'
       + '<header class="cd-hero"><div class="cd-art" aria-hidden="true"></div>'
@@ -459,7 +470,7 @@ const CarryDetails = (() => {
       + '<div><dt>Capital · ' + d.capitalKind + '</dt><dd class="' + (d.capital == null ? 'cd-unknown' : '') + '">' + money(d.capital) + (d.capital == null ? '' : ' <span class="cd-unit">USDT</span>') + '</dd></div>'
       + '<div><dt>Leverage</dt><dd class="' + (d.leverage == null ? 'cd-unknown' : '') + '">' + (d.leverage == null ? DASH : d.leverage + '×') + '</dd></div>'
       + '<div><dt>Holding · forecast</dt><dd class="' + (d.hours == null ? 'cd-unknown' : '') + '">' + esc(holding) + '</dd></div>'
-      + '<div><dt>Funding · forecast</dt><dd class="' + tone(d.funding) + '">' + signed(d.funding, 4) + (d.funding == null ? '' : ' <span class="cd-unit">USDT</span>') + '</dd></div>'
+      + '<div><dt>Funding · forecast</dt><dd class="' + tone(fValue) + '" style="white-space: nowrap">' + signed(fValue, 2) + (fValue == null ? '' : ' <span class="cd-unit">USDT</span>') + (fShare ? '<span class="cd-pct">' + fShare + '</span>' : '') + '</dd></div>'
       + '</dl>'
       + '<div class="cd-section-title"><h2>Spread execution</h2><span>' + refList(refLabel(d.entryKind), 'Target') + ' → actual fill</span></div>'
       + '<div class="cd-execution">'

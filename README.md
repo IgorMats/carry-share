@@ -26,6 +26,9 @@ or notional, forecast holding time and funding, the entry spread against the
 plan (or the signal on links without `ep`), and the exit target frozen at open
 with the exit marked as still open.
 These forecasts are frozen at entry and leave out later scale-ins.
+While the position is open, the refreshed link may carry `fn`: the next
+funding payment at current rates and its share of the current notional, which
+then replaces the frozen funding forecast in the same tile.
 
 `assets/` holds the artwork (recompressed from carry-web `share-cards/assets`)
 and Latin subsets of Manrope and Kaushan Script with their licenses.
