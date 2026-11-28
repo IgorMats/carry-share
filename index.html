@@ -276,6 +276,8 @@ const CarryDetails = (() => {
           fundingNow,
           // ut: when the notifier built this open link; the holding time runs to it.
           updatedAt: closedNow ? null : t(d.ut),
+          // pn: the current net P&L at the refresh, while open.
+          pnl: closedNow ? null : n(d.pn),
           entered: t(d.e), firstFill: null, long: s(d.L), short: s(d.S),
           entryRef: n(g[0]), entryKind, entryFill: n(g[1]), firstLot: d.k === 1,
           exitRef: at != null && n(cg[0]) != null ? n(cg[0]) : target ? n(g[2]) : null, exitKind: target ? 'target' : null, exitParts: null,
@@ -477,7 +479,7 @@ const CarryDetails = (() => {
       + '<div class="cd-venues" aria-label="Exchanges and position directions">' + venue('long', d.long, false)
       + '<div class="cd-bridge" aria-hidden="true">' + icon.swap + '</div>' + venue('short', d.short, true) + '</div>'
       + '<dl class="cd-overview">'
-      + '<div><dt>Capital · ' + d.capitalKind + '</dt><dd class="' + (d.capital == null ? 'cd-unknown' : '') + '">' + money(d.capital) + (d.capital == null ? '' : ' <span class="cd-unit">USDT</span>') + '</dd></div>'
+      + '<div><dt>Capital · ' + d.capitalKind + '</dt><dd class="' + (d.capital == null ? 'cd-unknown' : '') + '">' + money(d.capital) + (d.capital == null ? '' : ' <span class="cd-unit">USDT</span>') + (d.pnl == null ? '' : '<span class="cd-pct ' + tone(d.pnl) + '" title="Current P&amp;L">' + signed(d.pnl, 2) + ' USDT</span>') + '</dd></div>'
       + '<div><dt>Leverage</dt><dd class="' + (d.leverage == null ? 'cd-unknown' : '') + '">' + (d.leverage == null ? DASH : d.leverage + '×') + '</dd></div>'
       + '<div><dt>' + (held ? 'Holding time' : 'Holding · forecast') + '</dt><dd class="' + (holding === DASH ? 'cd-unknown' : '') + '">' + esc(holding) + '</dd></div>'
       + '<div><dt>Funding · forecast</dt><dd class="' + tone(fValue) + '" style="white-space: nowrap">' + signed(fValue, 2) + (fValue == null ? '' : ' <span class="cd-unit">USDT</span>') + (fShare ? '<span class="cd-pct">' + fShare + '</span>' : '') + '</dd></div>'

@@ -301,3 +301,11 @@ test('a refreshed open link shows the actual holding time; older links keep the 
   const old = words(await open(encode(openV2())));
   assert.match(old, /Holding · forecast 1h 30m/); assert.ok(!old.includes('Holding time'));
 });
+
+test('a refreshed open link shows the current P&L beside the capital', async () => {
+  const loss = await open(encode(openV2({ pn: -1.91, ut: 1793727674 + 600 })));
+  assert.match(words(loss), /Capital · planned 500\.00 USDT \u22121\.91 USDT Leverage/); assert.match(loss, /cd-pct cd-negative" title="Current P&amp;L">\u22121\.91/);
+  assert.match(await open(encode(openV2({ pn: 0.5 }))), /cd-pct cd-positive"[^>]*>\+0\.50/);
+  assert.ok(!(await open(encode(openV2()))).includes('Current P&amp;L'), 'older links have none');
+  assert.ok(!(await open(encode(openV2({ pn: 2, cs: 'c', cg: [0.0018, 0.0016], ct: 1793735993 })))).includes('Current P&amp;L'), 'none once closed');
+});
