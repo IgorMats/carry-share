@@ -95,7 +95,9 @@
   .cd-side { font-size: 9px; font-weight: 800; letter-spacing: .8px; padding: 3px 6px; border-radius: 5px; }
   .cd-long { color: var(--green); background: var(--green-tint); }
   .cd-short { color: var(--red); background: var(--red-tint); }
-  .cd-bridge { color: var(--gold); display: flex; align-items: center; }
+  .cd-bridge { color: var(--gold); display: flex; align-items: center; position: relative; }
+  .cd-vs { position: absolute; left: 50%; top: 50%; pointer-events: none; white-space: nowrap;
+    font: 800 18px/1 CarryManrope, system-ui, sans-serif; letter-spacing: 2px; padding-left: 2px; color: var(--gold); }
   .cd-bridge svg { width: 17px; height: 17px; }
 
   .cd-event { display: flex; gap: 11px; align-items: flex-start; padding: 14px 15px; border: 1px solid var(--gold-edge); background: var(--gold-soft); border-radius: 12px; margin-top: 18px; }
@@ -497,6 +499,51 @@ const CarryDetails = (() => {
   return { decode, normalize, render, esc };
 })();
 
+// Opening flourish on the venues row: the two venues stand close together
+// with a VS between them, then slide apart to their places as the VS shrinks
+// away and the usual arrows appear. Once, on page open; skipped when the
+// system asks for reduced motion. The VS exists only during the animation.
+function intro(root) {
+  const row = root.querySelector('.cd-venues');
+  if (!row || !row.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const [left, bridge, right] = row.children;
+  const icon = bridge?.querySelector('svg');
+  if (!left || !right || !icon) return;
+  // How far each venue's label sits from the centre, so they start side by side.
+  const box = el => [...el.children].filter(c => !c.classList.contains('cd-venue-note')).map(c => c.getBoundingClientRect());
+  const mid = bridge.getBoundingClientRect(), centre = mid.left + mid.width / 2, room = 30;
+  const toLeft = Math.max(0, centre - room - Math.max(...box(left).map(r => r.right)));
+  const toRight = Math.max(0, Math.min(...box(right).map(r => r.left)) - (centre + room));
+  const vs = document.createElement('span');
+  vs.className = 'cd-vs'; vs.setAttribute('aria-hidden', 'true');
+  vs.textContent = 'VS';
+  bridge.appendChild(vs);
+  const ms = 1500, out = 'cubic-bezier(.2, .8, .2, 1)';
+  const at = { fill: 'backwards', duration: ms };
+  vs.animate([
+    { transform: 'translate(-50%, -50%) scale(0)', opacity: 0, easing: out },
+    { transform: 'translate(-50%, -50%) scale(1.25)', opacity: 1, offset: .2 },
+    { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: .3 },
+    { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: .45, easing: 'ease-in' },
+    { transform: 'translate(-50%, -50%) scale(0)', opacity: 0, offset: .6 },
+    { transform: 'translate(-50%, -50%) scale(0)', opacity: 0 },
+  ], at).finished.then(() => vs.remove(), () => vs.remove());
+  const slide = (el, dx) => el.animate([
+    { transform: 'translateX(' + dx + 'px)', opacity: 0 },
+    { transform: 'translateX(' + dx + 'px)', opacity: 1, offset: .15 },
+    { transform: 'translateX(' + dx + 'px)', opacity: 1, offset: .45, easing: out },
+    { transform: 'translateX(0)', opacity: 1, offset: .82 },
+    { transform: 'translateX(0)', opacity: 1 },
+  ], at);
+  slide(left, toLeft); slide(right, -toRight);
+  icon.animate([
+    { transform: 'scale(0) rotate(-180deg)', opacity: 0 },
+    { transform: 'scale(0) rotate(-180deg)', opacity: 0, offset: .62, easing: out },
+    { transform: 'scale(1.2) rotate(10deg)', opacity: 1, offset: .88 },
+    { transform: 'scale(1) rotate(0)', opacity: 1 },
+  ], at);
+}
+
 (async () => {
   const tg = window.Telegram?.WebApp;
   // Inside Telegram the page follows the client's theme; elsewhere the system's.
@@ -507,6 +554,7 @@ const CarryDetails = (() => {
   if (!raw) { app.innerHTML = '<p class="empty">Open this page from a carry notification.</p>'; return; }
   try {
     app.innerHTML = CarryDetails.render(CarryDetails.normalize(await CarryDetails.decode(raw)));
+    intro(app);
   } catch (error) {
     app.innerHTML = '<p class="empty">Could not read the link: ' + CarryDetails.esc(error.message) + '</p>';
   }
