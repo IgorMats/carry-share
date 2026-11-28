@@ -290,3 +290,14 @@ test('equal rounded gaps read as reached only with the notifier mark', async () 
   assert.ok(!words(await open(encode(openV2({ cg: [0.0018, 0.0018], ct: 1793735993 })))).includes('Target reached'));
   assert.match(words(await open(encode(openV2({ cg: [0.0018, 0.0018], ct: 1793735993, cx: 1 })))), /Target reached/);
 });
+
+test('a refreshed open link shows the actual holding time; older links keep the forecast', async () => {
+  const e = 1793727674;
+  assert.match(words(await open(encode(openV2({ ut: e + 3 * 3600 + 25 * 60 + 41 })))), /Holding time 3h 25m Funding/);
+  assert.match(words(await open(encode(openV2({ ut: e + 30 })))), /Holding time &lt;1m/);
+  assert.match(words(await open(encode(openV2({ ut: e + 26 * 3600 })))), /Holding time 1d 2h /);
+  const closed = words(await open(encode(openV2({ ut: e + 600, cs: 'c', cg: [0.0018, 0.0016], ct: e + 3725 }))));
+  assert.match(closed, /Holding time 1h 2m 5s/);
+  const old = words(await open(encode(openV2())));
+  assert.match(old, /Holding · forecast 1h 30m/); assert.ok(!old.includes('Holding time'));
+});

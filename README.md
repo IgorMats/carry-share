@@ -29,6 +29,8 @@ These forecasts are frozen at entry and leave out later scale-ins.
 While the position is open, the refreshed link may carry `fn`: the next
 funding payment at current rates and its share of the current notional, which
 then replaces the frozen funding forecast in the same tile.
+It also carries `ut`, when the link was built: the tile then shows the actual
+holding time (to the close once closed), and capital follows scale-ins.
 
 `assets/` holds the artwork (recompressed from carry-web `share-cards/assets`)
 and Latin subsets of Manrope and Kaushan Script with their licenses.
