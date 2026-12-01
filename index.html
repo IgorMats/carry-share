@@ -41,14 +41,14 @@
 
   .cd-window { width: 100%; max-width: 736px; margin: 0 auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; box-shadow: 0 16px 48px rgba(0, 0, 0, .1); isolation: isolate; }
   .cd-hero { position: relative; isolation: isolate; padding: 24px 28px 21px; min-height: 150px; background: #0a1018; color: #fbf4e2; overflow: hidden; }
-  .cd-art { position: absolute; inset: 0; z-index: -2; background: #0a1018 url('assets/christmas/carry-profit.webp') center 14% / cover no-repeat; }
+  .cd-art { position: absolute; inset: 0; z-index: -2; background: #0a1018 url('assets/christmas/santa-profit.webp') center 14% / cover no-repeat; }
   .cd-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(9, 16, 25, .96) 0%, rgba(9, 16, 25, .87) 25%, rgba(9, 16, 25, .27) 58%, rgba(9, 16, 25, .02) 83%), linear-gradient(0deg, #0a1018 0%, rgba(10, 16, 24, .33) 14%, transparent 45%); }
-  .cd-window[data-event="loss"] .cd-art { background-image: url('assets/christmas/carry-loss.webp'); }
-  .cd-window[data-event="rollback"] .cd-art { background-image: url('assets/christmas/carry-rollback.webp'); }
+  .cd-window[data-event="loss"] .cd-art { background-image: url('assets/christmas/santa-loss.webp'); }
+  .cd-window[data-event="rollback"] .cd-art { background-image: url('assets/christmas/santa-rollback.webp'); }
   .cd-window[data-event="unknown"] .cd-art { background-image: none; }
   /* Open snapshot: light harbour art with dark ink, the same in both themes. */
   .cd-window[data-event="open"] .cd-hero { background: #f6f1e3; color: #152333; }
-  .cd-window[data-event="open"] .cd-art { background-color: #f6f1e3; background-image: url('assets/christmas/carry-open.webp'); }
+  .cd-window[data-event="open"] .cd-art { background-color: #f6f1e3; background-image: url('assets/christmas/santa-open.webp'); }
   .cd-window[data-event="open"] .cd-art::after { background: linear-gradient(90deg, rgba(249, 245, 234, .97) 0%, rgba(249, 245, 234, .88) 27%, rgba(249, 245, 234, .3) 58%, rgba(249, 245, 234, 0) 83%), linear-gradient(0deg, #f9f5ea 0%, rgba(249, 245, 234, .35) 14%, transparent 45%); }
   .cd-window[data-event="open"] .cd-brand { color: #86621b; }
   .cd-window[data-event="open"] .cd-state { color: #5c4512; border-color: rgba(134, 98, 27, .38); background: rgba(255, 252, 243, .86); }
