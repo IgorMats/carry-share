@@ -20,7 +20,7 @@ spread against the close signal or the exit's planned close prices,
 timestamps in Pacific time and the close reason. Entry and scale rollbacks get the panic art and a short note
 whatever the sign of Net; values the record does not hold show a dash.
 
-The open snapshot uses the same layout with the light harbour art and an
+The open snapshot uses the same layout with the light opening art and an
 OPEN status: expected net (excluding funding) and expected return on margin
 or notional, forecast holding time and funding, the entry spread against the
 plan (or the signal on links without `ep`), and the exit target frozen at open
@@ -32,8 +32,9 @@ then replaces the frozen funding forecast in the same tile.
 It also carries `ut`, when the link was built: the tile then shows the actual
 holding time (to the close once closed), and capital follows scale-ins.
 
-`assets/` holds the artwork (recompressed from carry-web `share-cards/assets`)
-and Latin subsets of Manrope and Kaushan Script with their licenses.
+The four active Christmas headers live in `assets/christmas/`. The original
+JPEGs and the licensed font subsets remain in `assets/`. The pack stays active
+until a manual switch back.
 
 Tests: `node --test test/` (renders real links with the page's own decoder;
 the last tests also run the notifier's encoders when `../carry-web` exists).

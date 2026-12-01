@@ -41,7 +41,7 @@
 
   .cd-window { width: 100%; max-width: 736px; margin: 0 auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; box-shadow: 0 16px 48px rgba(0, 0, 0, .1); isolation: isolate; }
   .cd-hero { position: relative; isolation: isolate; padding: 24px 28px 21px; min-height: 150px; background: #0a1018; color: #fbf4e2; overflow: hidden; }
-  .cd-art { position: absolute; inset: 0; z-index: -2; background: #0a1018 url('assets/christmas/profit.webp') center 36% / cover no-repeat; }
+  .cd-art { position: absolute; inset: 0; z-index: -2; background: #0a1018 url('assets/christmas/profit.webp') center 14% / cover no-repeat; }
   .cd-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(9, 16, 25, .96) 0%, rgba(9, 16, 25, .87) 25%, rgba(9, 16, 25, .27) 58%, rgba(9, 16, 25, .02) 83%), linear-gradient(0deg, #0a1018 0%, rgba(10, 16, 24, .33) 14%, transparent 45%); }
   .cd-window[data-event="loss"] .cd-art { background-image: url('assets/christmas/loss.webp'); }
   .cd-window[data-event="rollback"] .cd-art { background-image: url('assets/christmas/rollback.webp'); }
@@ -153,9 +153,9 @@
   }
   @media (max-width: 520px) {
     .cd-hero { padding: 22px 20px 21px; }
-    .cd-art { background-position: 59% 36%; }
+    .cd-art { background-position: 59% 4%; }
     .cd-art::after { background: linear-gradient(90deg, rgba(9, 16, 25, .95) 0%, rgba(9, 16, 25, .8) 32%, rgba(9, 16, 25, .23) 82%), linear-gradient(0deg, #0a1018 0%, transparent 50%); }
-    .cd-window[data-event="open"] .cd-art { background-position: 80% 36%; }
+    .cd-window[data-event="open"] .cd-art { background-position: 80% 4%; }
     .cd-window[data-event="open"] .cd-art::after { background: linear-gradient(90deg, rgba(249, 245, 234, .97) 0%, rgba(249, 245, 234, .9) 40%, rgba(249, 245, 234, .5) 70%, rgba(249, 245, 234, .1) 94%), linear-gradient(0deg, #f9f5ea 0%, transparent 50%); }
     .cd-body { padding: 0 20px 19px; }
     .cd-name { font-size: 25px; }
