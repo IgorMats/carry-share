@@ -22,7 +22,8 @@ whatever the sign of Net; values the record does not hold show a dash.
 
 Links with `sl` (each leg's fill against its planned price, 2026-12-03) make
 the entry and exit delta rows tappable: a tap swaps the row to the slippage of
-each venue and back. Links without `sl` render as before.
+each venue and back, the leg sent first on the left (`sf`; long first when
+unknown or both legs went together). Links without `sl` render as before.
 
 The open snapshot uses the same layout with the light opening art and an
 OPEN status: expected net (excluding funding) and expected return on margin

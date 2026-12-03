@@ -119,6 +119,18 @@ test('with slippage the delta row keeps its text and swaps to venue values on ta
   assert.equal([...rounded.matchAll(/<strong>0\.000%<\/strong>/g)].length, 3);
 });
 
+test('venues are listed in execution order: the leg sent first on the left', async () => {
+  const sl = [0.0002, 0.00006, -0.0001, -0.00006];
+  // Entry: short (OKX) sent first; exit: both together, long first.
+  const [entry, exit] = toggles(await open(encode(v2({ ep: 1, L: 'BINGX', S: 'OKX', sl, sf: [2, 0] }))));
+  assert.match(words(entry), /OKX \+0\.006% BINGX \+0\.020% by venue/);
+  assert.match(words(exit), /BINGX −0\.010% OKX −0\.006% by venue/);
+  const [, longFirst] = toggles(await open(encode(v2({ ep: 1, L: 'BINGX', S: 'OKX', sl, sf: [0, 1] }))));
+  assert.match(words(longFirst), /BINGX −0\.010% OKX −0\.006%/);
+  const [shortExit] = toggles(await open(encode(v2({ ep: 1, L: 'BINGX', S: 'OKX', sl, sf: [1, 2] })))).slice(1);
+  assert.match(words(shortExit), /OKX −0\.006% BINGX −0\.010%/);
+});
+
 test('one known leg is enough for the venue view, with a dash for the other', async () => {
   const html = await open(encode(v2({ L: 'BINGX', S: 'OKX', sl: [null, -0.0004, null, null] })));
   const [entry, ...rest] = toggles(html);

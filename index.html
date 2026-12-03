@@ -250,10 +250,13 @@ const CarryDetails = (() => {
   // fraction of that price, [entry long, entry short, exit long, exit short];
   // positive is worse than planned (bought higher or sold lower). A missing
   // or malformed value is unknown; links without sl carry no per-venue view.
-  const slipOf = sl => {
+  // sf: the leg sent first, [entry, exit], 1 long, 2 short, 0 unknown or both
+  // together; the per-venue view lists the first leg on the left.
+  const slipOf = (sl, sf) => {
     if (!Array.isArray(sl)) return null;
-    const side = (long, short) => ({ long: n(long), short: n(short) });
-    return { entry: side(sl[0], sl[1]), exit: side(sl[2], sl[3]) };
+    const first = Array.isArray(sf) ? sf : [];
+    const side = (long, short, f) => ({ long: n(long), short: n(short), first: f === 2 ? 'short' : f === 1 ? 'long' : null });
+    return { entry: side(sl[0], sl[1], first[0]), exit: side(sl[2], sl[3], first[1]) };
   };
 
   /** One display model for both link versions. */
@@ -310,7 +313,7 @@ const CarryDetails = (() => {
           entryRef: n(g[0]), entryKind, entryFill: n(g[1]), firstLot: d.k === 1,
           exitRef: at != null && n(cg[0]) != null ? n(cg[0]) : target ? n(g[2]) : null, exitKind: target ? 'target' : null, exitParts: null,
           exitFill: now, currentAt: closedNow ? null : now != null ? at : null, closedAt: closedNow ? at : null, reached: d.cx === 1,
-          legs: null, scaled: 0, slip: slipOf(d.sl) };
+          legs: null, scaled: 0, slip: slipOf(d.sl, d.sf) };
       }
       // Only an explicit entry rollback means no hedged pair; a missing entry
       // time on another close is just unknown.
@@ -324,7 +327,7 @@ const CarryDetails = (() => {
         exitRef: paired && kind ? n(g[2]) : null, exitKind: kind, exitParts: Number.isInteger(d.xp) && d.xp > 1 ? d.xp : null,
         exitFill: paired ? n(g[3]) : null,
         legs: paired ? null : Array.isArray(d.q) ? [legV2(d.q[0]), legV2(d.q[1])] : [null, null],
-        scaled: Number.isInteger(d.ns) && d.ns > 0 ? d.ns : 0, slip: paired ? slipOf(d.sl) : null };
+        scaled: Number.isInteger(d.ns) && d.ns > 0 ? d.ns : 0, slip: paired ? slipOf(d.sl, d.sf) : null };
     }
     throw new Error('Unsupported link version');
   }
@@ -385,13 +388,16 @@ const CarryDetails = (() => {
     return '<strong class="' + (value > 0 ? 'cd-negative' : 'cd-positive') + '">' + text + '</strong>';
   }
 
-  // Both venues' slippage for a stage, or '' when the link has none for it.
+  // Both venues' slippage for a stage in execution order (the leg sent first
+  // on the left; long first when unknown or sent together), or '' when the
+  // link has none for it.
   function slippage(d, stage) {
     const legs = d.slip?.[stage];
     if (!legs || (legs.long == null && legs.short == null)) return '';
     const venue = (name, side) => '<span class="cd-slip-venue"><span class="cd-slip-venue-name">'
       + esc(name ?? side) + '</span> ' + slipValue(legs[side]) + '</span>';
-    return venue(d.long, 'long') + venue(d.short, 'short');
+    const long = venue(d.long, 'long'), short = venue(d.short, 'short');
+    return legs.first === 'short' ? short + long : long + short;
   }
 
   // Signed difference in percentage points; entry: a wider fill gap is
