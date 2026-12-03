@@ -131,6 +131,22 @@
   .cd-delta { display: flex; gap: 5px; align-items: center; font-size: 10px; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 600; flex-wrap: wrap; }
   .cd-delta svg { width: 12px; height: 12px; }
   .cd-delta span:last-child { margin-left: auto; }
+  /* With per-venue slippage the delta row is a button that swaps, on the
+     same line, to each venue's fill against its planned price. */
+  .cd-delta-toggle { width: 100%; margin-left: 0; margin-right: 0; margin-bottom: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+    background: none; font: inherit; font-size: 10px; font-weight: 600; text-align: left; flex-wrap: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :where(.cd-delta-toggle) { color: inherit; }
+  .cd-delta-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 2px; }
+  .cd-delta-toggle:hover .cd-delta-swap, .cd-delta-toggle:active .cd-delta-swap { opacity: .7; }
+  .cd-delta-main, .cd-delta-venues { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; }
+  .cd-delta-venues { color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cd-delta-main[hidden], .cd-delta-venues[hidden] { display: none; }
+  .cd-delta-by, .cd-slip-venue-name { color: var(--dim); }
+  .cd-slip-venue { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .cd-slip-venue + .cd-slip-venue { border-left: 1px solid var(--line); padding-left: 6px; margin-left: 1px; }
+  .cd-slip-venue-name { overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+  .cd-delta-swap { color: var(--gold); display: flex; flex: none; margin-left: 6px; }
+  .cd-delta-swap svg { width: 12px; height: 12px; }
 
   .cd-lifecycle { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 0; padding-bottom: 19px; border-bottom: 1px solid var(--line); }
   .cd-lifecycle dd { font-size: 13px; font-weight: 600; }
@@ -147,6 +163,9 @@
   .cd-footer { display: flex; justify-content: space-between; gap: 12px; color: var(--dim); font-size: 9px; letter-spacing: .3px; border-top: 1px solid var(--line); padding-top: 11px; flex-wrap: wrap; }
   .cd-footer span:last-child { color: var(--gold); }
 
+  @media (min-width: 521px) and (max-width: 660px) {
+    .cd-delta-by { display: none; }
+  }
   @media (max-width: 560px) {
     body { padding: 0 0 env(safe-area-inset-bottom); }
     .cd-window { border: 0; border-radius: 0; box-shadow: none; }
@@ -227,6 +246,15 @@ const CarryDetails = (() => {
   const lev = v => Number.isInteger(v) && v > 0 && v <= 200 ? v : null;
   // A holding forecast beyond a year is malformed, not a forecast.
   const hrs = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 8784 ? v : null;
+  // sl (version 2): each leg's fill against the price planned for it, as a
+  // fraction of that price, [entry long, entry short, exit long, exit short];
+  // positive is worse than planned (bought higher or sold lower). A missing
+  // or malformed value is unknown; links without sl carry no per-venue view.
+  const slipOf = sl => {
+    if (!Array.isArray(sl)) return null;
+    const side = (long, short) => ({ long: n(long), short: n(short) });
+    return { entry: side(sl[0], sl[1]), exit: side(sl[2], sl[3]) };
+  };
 
   /** One display model for both link versions. */
   function normalize(d) {
@@ -282,7 +310,7 @@ const CarryDetails = (() => {
           entryRef: n(g[0]), entryKind, entryFill: n(g[1]), firstLot: d.k === 1,
           exitRef: at != null && n(cg[0]) != null ? n(cg[0]) : target ? n(g[2]) : null, exitKind: target ? 'target' : null, exitParts: null,
           exitFill: now, currentAt: closedNow ? null : now != null ? at : null, closedAt: closedNow ? at : null, reached: d.cx === 1,
-          legs: null, scaled: 0 };
+          legs: null, scaled: 0, slip: slipOf(d.sl) };
       }
       // Only an explicit entry rollback means no hedged pair; a missing entry
       // time on another close is just unknown.
@@ -296,7 +324,7 @@ const CarryDetails = (() => {
         exitRef: paired && kind ? n(g[2]) : null, exitKind: kind, exitParts: Number.isInteger(d.xp) && d.xp > 1 ? d.xp : null,
         exitFill: paired ? n(g[3]) : null,
         legs: paired ? null : Array.isArray(d.q) ? [legV2(d.q[0]), legV2(d.q[1])] : [null, null],
-        scaled: Number.isInteger(d.ns) && d.ns > 0 ? d.ns : 0 };
+        scaled: Number.isInteger(d.ns) && d.ns > 0 ? d.ns : 0, slip: paired ? slipOf(d.sl) : null };
     }
     throw new Error('Unsupported link version');
   }
@@ -349,12 +377,30 @@ const CarryDetails = (() => {
   const pair = symbol => symbol ? symbol.split(':')[0].split('/').join(' / ') : DASH;
   const number = id => { const m = /(\d{3,})$/.exec(id ?? ''); return m ? m[1].replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009') : null; };
 
+  // One leg's slippage to three decimals: red worse, green better, neutral when it rounds to zero.
+  function slipValue(value) {
+    if (value == null) return '<strong class="cd-unknown">' + DASH + '</strong>';
+    const text = signedPct(value, 3);
+    if (text.slice(1) === '0.000%' || value === 0) return '<strong>0.000%</strong>';
+    return '<strong class="' + (value > 0 ? 'cd-negative' : 'cd-positive') + '">' + text + '</strong>';
+  }
+
+  // Both venues' slippage for a stage, or '' when the link has none for it.
+  function slippage(d, stage) {
+    const legs = d.slip?.[stage];
+    if (!legs || (legs.long == null && legs.short == null)) return '';
+    const venue = (name, side) => '<span class="cd-slip-venue"><span class="cd-slip-venue-name">'
+      + esc(name ?? side) + '</span> ' + slipValue(legs[side]) + '</span>';
+    return venue(d.long, 'long') + venue(d.short, 'short');
+  }
+
   // Signed difference in percentage points; entry: a wider fill gap is
   // better, exit: a narrower one. It includes market movement between the
   // reference and the fills, so it reads "vs signal/plan".
   // toTarget: an open position's current gap against its exit target, read
   // as the distance left rather than better or worse; the note is its time.
-  function comparison(title, refLabel, ref, fillLabel, fill, widerIsBetter, missing, unavailable = 'Unavailable', toTarget = null, marked = false) {
+  function comparison(title, refLabel, ref, fillLabel, fill, widerIsBetter, missing,
+    { unavailable = 'Unavailable', toTarget = null, marked = false, slip = '' } = {}) {
     const delta = ref != null && fill != null ? Math.round((fill - ref) * 1e5) / 1e3 : null;
     // Reached as the notifier decided on unrounded values (cx), or plainly below the target.
     const reached = toTarget && delta != null && (marked || fill < ref);
@@ -363,12 +409,18 @@ const CarryDetails = (() => {
     const basis = refLabel.split(' ')[0].toLowerCase();
     const text = delta == null ? missing : toTarget ? (reached ? 'Target reached' : delta.toFixed(3) + ' pp to target')
       : delta === 0 ? 'No difference' : Math.abs(delta).toFixed(3) + ' pp ' + (good ? 'better' : 'worse');
+    const deltaRow = (delta == null || good == null ? icon.minus : good ? icon.up : icon.down)
+      + '<span>' + esc(text) + '</span><span>' + (delta == null ? esc(unavailable) : toTarget ? esc(toTarget) : 'vs ' + esc(basis)) + '</span>';
     return '<section class="cd-fill" aria-label="' + esc(title + ': ' + text) + '"><h3>' + esc(title) + '</h3>'
       + '<div class="cd-comparison"><dl><dt>' + esc(refLabel) + '</dt><dd class="' + (ref == null ? 'cd-unknown' : '') + '">' + pct(ref, 3) + '</dd></dl>'
       + '<div class="cd-arrow">' + icon.right + '</div>'
       + '<dl><dt>' + esc(fillLabel) + '</dt><dd class="' + (fill == null ? 'cd-unknown' : cls) + '">' + pct(fill, 3) + '</dd></dl></div>'
-      + '<div class="cd-delta ' + cls + '">' + (delta == null || good == null ? icon.minus : good ? icon.up : icon.down)
-      + '<span>' + esc(text) + '</span><span>' + (delta == null ? esc(unavailable) : toTarget ? esc(toTarget) : 'vs ' + esc(basis)) + '</span></div></section>';
+      + (slip ? '<button type="button" class="cd-delta cd-delta-toggle ' + cls + '" aria-pressed="false" aria-label="' + esc(title) + ' slippage by venue">'
+        + '<span class="cd-delta-main">' + deltaRow + '</span>'
+        + '<span class="cd-delta-venues" hidden>' + slip + '<span class="cd-delta-by">by venue</span></span>'
+        + '<span class="cd-delta-swap" aria-hidden="true">' + icon.swap + '</span></button>'
+        : '<div class="cd-delta ' + cls + '">' + deltaRow + '</div>')
+      + '</section>';
   }
   const clock = at => new Date(at * 1000).toLocaleTimeString('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' });
 
@@ -432,8 +484,8 @@ const CarryDetails = (() => {
       + '</dl>'
       + '<div class="cd-section-title"><h2>Spread execution</h2><span>' + refList(entryRefLabel, d.exitKind === 'plan' ? 'Plan' : 'Signal') + ' → actual fill</span></div>'
       + '<div class="cd-execution">'
-      + comparison('Entry', entryRefLabel, d.entryRef, d.firstLot ? 'Actual · first lot' : 'Actual', d.entryFill, true, unpaired ? 'No paired entry' : 'Not recorded')
-      + comparison('Exit', exitRefLabel, d.exitRef, 'Actual', d.exitFill, false, unpaired ? 'No paired exit' : d.exitFill != null ? 'No recorded ' + exitRefLabel.split(' ')[0].toLowerCase() : 'Not recorded')
+      + comparison('Entry', entryRefLabel, d.entryRef, d.firstLot ? 'Actual · first lot' : 'Actual', d.entryFill, true, unpaired ? 'No paired entry' : 'Not recorded', { slip: slippage(d, 'entry') })
+      + comparison('Exit', exitRefLabel, d.exitRef, 'Actual', d.exitFill, false, unpaired ? 'No paired exit' : d.exitFill != null ? 'No recorded ' + exitRefLabel.split(' ')[0].toLowerCase() : 'Not recorded', { slip: slippage(d, 'exit') })
       + '</div>'
       + '<div class="cd-section-title"><h2>Position timeline</h2><span>Pacific time</span></div>'
       + '<dl class="cd-lifecycle"><div><dt>' + start[0] + '</dt>' + stamp(start[1]) + '</div><div><dt>Closed</dt>' + stamp(d.closed) + '</div></dl>'
@@ -486,10 +538,10 @@ const CarryDetails = (() => {
       + '</dl>'
       + '<div class="cd-section-title"><h2>Spread execution</h2><span>' + refList(refLabel(d.entryKind), 'Target') + ' → actual fill</span></div>'
       + '<div class="cd-execution">'
-      + comparison('Entry', refLabel(d.entryKind), d.entryRef, d.firstLot ? 'Actual · first lot' : 'Actual', d.entryFill, true, 'Not recorded')
+      + comparison('Entry', refLabel(d.entryKind), d.entryRef, d.firstLot ? 'Actual · first lot' : 'Actual', d.entryFill, true, 'Not recorded', { slip: slippage(d, 'entry') })
       + (d.closedAt != null ? comparison('Exit', 'Target', d.exitRef, 'Actual', d.exitFill, false, 'Not recorded')
-        : comparison('Exit', 'Target', d.exitRef, 'Actual', d.currentAt != null ? d.exitFill : null, false, 'Position still open', 'Pending',
-          d.currentAt != null ? 'as of ' + clock(d.currentAt) : null, d.reached))
+        : comparison('Exit', 'Target', d.exitRef, 'Actual', d.currentAt != null ? d.exitFill : null, false, 'Position still open',
+          { unavailable: 'Pending', toTarget: d.currentAt != null ? 'as of ' + clock(d.currentAt) : null, marked: d.reached }))
       + '</div>'
       + '<div class="cd-section-title"><h2>Position timeline</h2><span>Pacific time</span></div>'
       + '<dl class="cd-lifecycle"><div><dt>' + start[0] + '</dt>' + stamp(start[1]) + '</div><div><dt>Closed</dt>' + (d.closedAt != null ? stamp(d.closedAt) : '<dd class="cd-unknown">Still open</dd>') + '</div></dl>'
@@ -551,6 +603,14 @@ function intro(root) {
   // Inside Telegram the page follows the client's theme; elsewhere the system's.
   try { tg?.ready(); tg?.expand(); if (tg?.initData) document.documentElement.dataset.theme = tg.colorScheme; } catch {}
   const app = document.getElementById('app');
+  app.addEventListener('click', event => {
+    const button = event.target.closest('.cd-delta-toggle');
+    if (!button) return;
+    const showVenues = button.getAttribute('aria-pressed') === 'false';
+    button.querySelector('.cd-delta-main').hidden = showVenues;
+    button.querySelector('.cd-delta-venues').hidden = !showVenues;
+    button.setAttribute('aria-pressed', String(showVenues));
+  });
   const params = new URLSearchParams(location.search + '&' + location.hash.replace(/^#/, ''));
   const raw = tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam') || params.get('d');
   if (!raw) { app.innerHTML = '<p class="empty">Open this page from a carry notification.</p>'; return; }

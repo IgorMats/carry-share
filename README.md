@@ -20,6 +20,10 @@ spread against the close signal or the exit's planned close prices,
 timestamps in Pacific time and the close reason. Entry and scale rollbacks get the panic art and a short note
 whatever the sign of Net; values the record does not hold show a dash.
 
+Links with `sl` (each leg's fill against its planned price, 2026-12-03) make
+the entry and exit delta rows tappable: a tap swaps the row to the slippage of
+each venue and back. Links without `sl` render as before.
+
 The open snapshot uses the same layout with the light opening art and an
 OPEN status: expected net (excluding funding) and expected return on margin
 or notional, forecast holding time and funding, the entry spread against the
@@ -50,3 +54,6 @@ plan in place of the signal, 2026-11-06). The old page would label that plan
 Publish this page before deploying a notifier that sends open links from the
 opening card. The old page does not know `st: 'o'` and would render an open
 snapshot as a closed position.
+
+Publish this page before deploying a notifier that writes `sl`. The old page
+ignores it, so the per-venue view simply stays hidden.

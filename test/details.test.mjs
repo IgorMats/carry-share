@@ -100,6 +100,43 @@ test('v2 with ep: the entry is compared with its plan, and the subtitle names ev
   assert.match(words(await open(encode(v2({ ep: 2 })))), /Entry Signal 0\.842%/);
 });
 
+const toggles = html => [...html.matchAll(/<button\b[^>]*class="cd-delta cd-delta-toggle[^"]*"[^>]*>[\s\S]*?<\/button>/g)].map(match => match[0]);
+
+test('with slippage the delta row keeps its text and swaps to venue values on tap', async () => {
+  const data = v2({ ep: 1, L: 'BINGX', S: 'OKX', sl: [0.0002, 0.00006, -0.0001, -0.00006] });
+  const html = await open(encode(data));
+  const [entry, exit] = toggles(html);
+  assert.match(entry, /class="cd-delta cd-delta-toggle cd-negative" aria-pressed="false"/);
+  assert.match(entry, /cd-delta-main"><svg[\s\S]*?<span>0\.026 pp worse<\/span><span>vs plan<\/span><\/span>/);
+  assert.match(entry, /cd-delta-venues" hidden>/);
+  assert.match(words(entry), /BINGX \+0\.020% OKX \+0\.006% by venue/);
+  assert.match(entry, /OKX<\/span> <strong class="cd-negative">\+0\.006%/);
+  assert.match(words(exit), /0\.016 pp better vs plan BINGX −0\.010% OKX −0\.006% by venue/);
+  assert.match(exit, /BINGX<\/span> <strong class="cd-positive">−0\.010%/);
+  assert.ok(!html.includes('Slippage'), 'no separate slippage line');
+
+  const rounded = await open(encode({ ...data, sl: [0.0000049, -0.0000049, null, 0] }));
+  assert.equal([...rounded.matchAll(/<strong>0\.000%<\/strong>/g)].length, 3);
+});
+
+test('one known leg is enough for the venue view, with a dash for the other', async () => {
+  const html = await open(encode(v2({ L: 'BINGX', S: 'OKX', sl: [null, -0.0004, null, null] })));
+  const [entry, ...rest] = toggles(html);
+  assert.equal(rest.length, 0, 'the exit row stays plain');
+  assert.match(words(entry), /BINGX — OKX −0\.040% by venue/);
+  assert.match(entry, /BINGX<\/span> <strong class="cd-unknown">—/);
+  assert.match(html, /<div class="cd-delta cd-positive">.*<span>0\.016 pp better<\/span><span>vs plan<\/span><\/div>/);
+});
+
+test('absent or entirely unknown slippage keeps the original spread delta rows', async () => {
+  const html = await open(encode(v2({ ep: 1 })));
+  assert.match(html, /cd-delta cd-negative">.*<span>0\.026 pp worse<\/span><span>vs plan<\/span>/);
+  assert.match(html, /cd-delta cd-positive">.*<span>0\.016 pp better<\/span><span>vs plan<\/span>/);
+  assert.ok(!html.includes('cd-slip'));
+  assert.ok(!html.includes('<button'));
+  assert.equal(await open(encode(v2({ ep: 1, sl: [null, null, null, null] }))), html);
+});
+
 test('v2 entry rollback: panic art by reason even with a profit, real leg states, no paired values', async () => {
   const data = v2({ cr: 'partial_entry_rollback', n: 0.012, r: null, f: 0, e: null, u: 1793727673, c: 1793727687, g: [0.00842, null, null, null], q: [7, 1] });
   delete data.x;
@@ -188,6 +225,13 @@ test('open snapshot with ep: entry against the plan', async () => {
   assert.match(text, /Plan or target → actual fill/);
   assert.match(text, /Entry Plan 0\.842% Actual 0\.816% .*0\.026 pp worse vs plan/);
   assert.ok(!text.includes('Signal'));
+});
+
+test('open slippage is available on entry while exit is still pending', async () => {
+  const html = await open(encode(openV2({ ep: 1, sl: [0.0012, -0.0004, null, null] })));
+  assert.equal([...html.matchAll(/aria-pressed="false"/g)].length, 1);
+  assert.match(html, /aria-label="Entry slippage by venue"/);
+  assert.match(words(html), /Exit Target 0\.180% Actual — Position still open Pending/);
 });
 
 test('open snapshot: forecast tones, return basis, short holding', async () => {
