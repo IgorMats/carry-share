@@ -209,18 +209,109 @@
     .cd-lifecycle { gap: 12px; }
     .cd-section-title { margin-top: 20px; }
   }
+  .daily-page { padding: 0; background: var(--panel); }
+  .daily { background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .daily-hero { position: relative; isolation: isolate; overflow: hidden; min-height: 196px; padding: 20px 20px 10px; background: #0d131b; color: #faf3e1; }
+  .daily-art { position: absolute; inset: 0; z-index: -1; background: right center / cover no-repeat; }
+  .daily[data-tone="profit"] .daily-art, .daily[data-tone="neutral"] .daily-art { background-image: url('assets/daily-profit.jpg'); }
+  .daily[data-tone="loss"] .daily-art { background-image: url('assets/daily-loss.jpg'); }
+  .daily[data-tone="neutral"] .daily-art { filter: saturate(.35); }
+  .daily-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0d131b, #0d131bcc 23%, transparent 62%); }
+  .daily-brandline { display: flex; align-items: center; gap: 12px; margin-bottom: 13px; }
+  .daily-brand { font: 400 25px/1.15 CarryScript, cursive; color: #ffe491; transform: rotate(-5deg); }
+  .daily-mode { font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+  .daily-dot { display: inline-block; width: 5px; height: 5px; margin-right: 5px; background: currentColor; border-radius: 50%; vertical-align: 2px; }
+  .daily h1 { margin: 0; font-size: 23px; line-height: 1.2; font-weight: 800; letter-spacing: -.7px; }
+  .daily-date { display: block; margin-top: 4px; color: #d5dbe4; font-size: 13px; font-weight: 750; }
+  .daily-headline { margin-top: 12px; max-width: 52%; }
+  .daily-headline small { font-size: 11px; letter-spacing: .75px; font-weight: 800; text-transform: uppercase; }
+  .daily-headline strong { display: block; color: #ffe491; font-size: 38px; line-height: 1.05; font-weight: 800; }
+  .daily[data-tone="loss"] .daily-headline strong { color: #ff9b91; }
+  .daily[data-tone="neutral"] .daily-headline strong { color: inherit; }
+  .daily-partial { margin: 12px 4px 0; color: var(--dim); font-size: 13px; }
+  .daily-body { padding: 0 16px calc(28px + env(safe-area-inset-bottom)); }
+  .daily dl, .daily dd { margin: 0; }
+  .daily-metrics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, auto); gap: 8px; padding: 18px 4px 16px; border-bottom: 1px solid var(--line); }
+  .daily dt { color: var(--dim); font-size: 13px; font-weight: 700; }
+  .daily dd { font-size: 24px; font-weight: 800; }
+  .daily strong, .daily dd, .daily td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .daily-positive { color: var(--green); }
+  .daily-negative { color: var(--red); }
+  .daily-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 21px 4px 12px; }
+  .daily-heading h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.5px; }
+  .daily-heading span, .daily-note { color: var(--dim); font-size: 13px; font-weight: 700; }
+  .daily-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; background: var(--panel); border-radius: 12px; }
+  .daily-tabs button { min-width: 0; border: 0; border-radius: 9px; padding: 8px 2px; background: transparent; color: var(--dim); cursor: pointer; font: inherit; font-weight: 800; }
+  .daily-tabs button[aria-selected="true"] { color: var(--ink); background: #fff; box-shadow: 0 1px 5px #0002; }
+  :root[data-theme="dark"] .daily-tabs button[aria-selected="true"] { background: #344658; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .daily-tabs button[aria-selected="true"] { background: #344658; }
+  }
+  .daily table { width: 100%; table-layout: fixed; border-spacing: 0; margin-top: 8px; font-size: 15px; font-weight: 800; }
+  .daily th, .daily td { text-align: right; padding: 13px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  .daily tr > :first-child { width: 37%; text-align: left; }
+  .daily [data-panel="overview"] tr > :first-child { width: 32%; }
+  .daily [data-panel="overview"] tr > :nth-child(2) { width: 26%; }
+  .daily thead th { font-size: 13px; color: var(--dim); padding-block: 8px; }
+  .daily tfoot tr > * { background: var(--panel); border: 0; }
+  .daily tfoot tr > :first-child { border-radius: 11px 0 0 11px; }
+  .daily tfoot tr > :last-child { border-radius: 0 11px 11px 0; }
+  .daily [data-panel="trades"] tr > :nth-child(2),
+  .daily [data-panel="trades"] tr > :nth-child(3) { width: 15%; }
+  .daily-note { margin: 14px 5px 0; }
+  .daily-desktop { display: none; }
+  .daily .daily-empty { text-align: center; color: var(--dim); font-weight: 600; }
+  @media (max-width: 359px) {
+    .daily-body { padding-inline: 12px; }
+    .daily-hero { padding-inline: 16px; }
+    .daily table { font-size: 13px; }
+    .daily thead th, .daily dt { font-size: 12px; }
+    .daily th, .daily td { padding-inline: 4px; }
+    .daily dd { font-size: 21px; }
+  }
+  @media (min-width: 800px) {
+    .daily-page { padding: clamp(24px, 3.8vw, 49px) 24px; }
+    .daily { max-width: 1038px; min-height: 0; margin: auto; border-radius: 24px; overflow: hidden; box-shadow: 0 16px 52px #0002; }
+    .daily-mobile { display: none; }
+    .daily-desktop { display: revert; }
+    .daily-hero { min-height: 171px; padding: 26px 32px; }
+    .daily-art { background-size: min(52%, 510px) auto; background-position: right 20%; }
+    .daily-art::after { background: linear-gradient(90deg, #0d131b 48%, transparent 74%); }
+    .daily-brandline { gap: 16px; margin-bottom: 22px; }
+    .daily-brand { font-size: 30px; }
+    .daily-mode { border: 1px solid #f3d78c66; padding: 5px 11px; border-radius: 99px; }
+    .daily-dot { background: #65dfba; }
+    .daily h1 { font-size: 33px; }
+    .daily-body { padding: 0 32px 25px; }
+    .daily-metrics { grid-template-columns: 4fr 3fr 3fr; padding: 22px 0 20px; gap: 0; border: 0; }
+    .daily-metrics > div + div { border-left: 1px solid var(--line); padding-left: 24px; }
+    .daily dd { font-size: 33px; line-height: 1.2; }
+    .daily dd small { color: var(--dim); font-size: 10px; }
+    .daily dl.daily-components { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; background: var(--panel); border-radius: 12px; padding: 14px 16px; }
+    .daily-components dd { font-size: 18px; margin-top: 5px; }
+    .daily dt, .daily-heading span, .daily-note { font-size: 11px; }
+    .daily-heading { margin: 22px 0 10px; }
+    .daily-heading h2 { font-size: 15px; letter-spacing: 0; }
+    .daily table { margin-top: 0; font-size: 13px; }
+    .daily th, .daily td { padding: 11px 8px; }
+    .daily thead th { font-size: 10px; background: var(--panel); }
+    .daily thead th:first-child { border-radius: 8px 0 0 8px; }
+    .daily thead th:last-child { border-radius: 0 8px 8px 0; }
+    .daily tr > :first-child { width: 15%; }
+    .daily tr > :last-child { width: 14%; }
+    .daily-note { margin-left: 0; }
+  }
 </style>
 </head>
 <body>
 <main id="app"><p class="empty">Loading…</p></main>
 <script>
-// Position details for the carry Telegram notifier: a closed position, or an
-// open position snapshot sent with the opening card (version 2 with st:'o').
+// Position details and daily reports for the carry Telegram notifier.
 // The summary travels in the direct link's startapp parameter, which Telegram
 // hands to the page as start_param (and as ?tgWebAppStartParam=); ?d= or #d=
 // opens the page outside Telegram. Format: base64url(deflate-raw(JSON)),
-// version 1 (links sent before 2026-11-04) or version 2 (carry-web
-// notify/share-link.mjs). Nothing is fetched or stored; values are shown as
+// position versions 1 and 2 or daily report version 3.
+// Nothing is fetched or stored; values are shown as
 // the record states them.
 const CarryDetails = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -239,9 +330,18 @@ const CarryDetails = (() => {
   };
 
   async function decode(text) {
+    if (text.length > 32768) throw new Error('Link data is too large');
     const bytes = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    return JSON.parse(await new Response(stream).text());
+    let size = 0;
+    const bounded = stream.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        size += chunk.byteLength;
+        if (size > 131072) throw new Error('Link data is too large');
+        controller.enqueue(chunk);
+      },
+    }));
+    return JSON.parse(await new Response(bounded).text());
   }
 
   // Strict readers: anything malformed becomes unknown, never zero.
@@ -264,9 +364,123 @@ const CarryDetails = (() => {
     return { entry: side(sl[0], sl[1], first[0]), exit: side(sl[2], sl[3], first[1]) };
   };
 
-  /** One display model for both link versions. */
+  function normalizeDaily(data) {
+    const invalid = () => { throw new Error('Invalid daily report'); };
+    const date = typeof data.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.d)
+      ? new Date(data.d + 'T00:00:00Z') : null;
+    if (!date || !Number.isFinite(+date) || date.toISOString().slice(0, 10) !== data.d
+        || !['live', 'paper', 'simulation'].includes(data.m) || data.c !== 'USDT'
+        || !Array.isArray(data.r) || data.r.length > 100) invalid();
+
+    const row = fields => {
+      if (!Array.isArray(fields) || fields.length !== 10) invalid();
+      const [net, trading, fees, funding, notional, trades, won, lost, unknown, partial] = fields;
+      if (![net, trading, fees, funding, notional].every(value => value === null || n(value) !== null)
+          || notional < 0
+          || ![trades, won, lost, unknown].every(value => value === null || Number.isSafeInteger(value) && value >= 0)
+          || (partial !== 0 && partial !== 1)) invalid();
+      return { net, trading, fees, funding, notional, trades, won, lost, partial: partial === 1 || unknown > 0 };
+    };
+    const total = row(data.t);
+    const venues = data.r.map(fields => {
+      if (!Array.isArray(fields) || typeof fields[0] !== 'string' || !fields[0].trim()
+          || fields[0].length > 64 || /[\x00-\x1f\x7f]/.test(fields[0])) invalid();
+      return { ...row(fields.slice(1)), name: fields[0] };
+    });
+    return { version: 3, date, mode: data.m, total, venues, partial: total.partial || venues.some(venue => venue.partial) };
+  }
+
+  // Match the daily notification's toFixed thresholds, including tiny signed values.
+  function dailySigned(value) {
+    if (value === null) return 'N/A';
+    if (value === 0) return '0.00';
+    const magnitude = Math.abs(value);
+    const regular = magnitude.toFixed(2);
+    const precise = Number(regular) === 0 ? magnitude.toFixed(4) : regular;
+    const digits = Number(precise) === 0 ? magnitude.toExponential(1) : precise.replace(/(\.\d{2,3}?)0+$/, '$1');
+    return (value < 0 ? MINUS : '+') + digits;
+  }
+
+  const dailySize = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dailyCount = new Intl.NumberFormat('en-US');
+  const dailyTone = value => value > 0 ? 'daily-positive' : value < 0 ? 'daily-negative' : '';
+  const dailyRate = ({ won, lost }) => won !== null && lost !== null && won + lost > 0
+    ? Math.round(won / (won + lost) * 100) + '%' : 'N/A';
+
+  function renderDaily(report) {
+    const { date, mode, total, venues, partial } = report;
+    const scene = total.net > 0 ? 'profit' : total.net < 0 ? 'loss' : 'neutral';
+    const percent = !partial && total.net !== null && total.notional > 0
+      ? n(total.net / total.notional * 100) : null;
+    const shortDate = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    const longDate = date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    const count = value => value === null ? 'N/A' : dailyCount.format(value);
+    const amount = value => value === null ? 'N/A' : dailySize.format(Number(value.toFixed(2)));
+    const fee = value => dailySigned(value === null ? null : -value);
+    const stat = (label, value, tone = '') => `<div><dt>${label}</dt><dd class="${tone}">${value}</dd></div>`;
+    const tradeReturn = stat('Trade return', percent === null ? 'N/A' : dailySigned(percent) + '%', dailyTone(percent));
+    const closedTrades = stat('Closed trades', count(total.trades));
+    const columns = {
+      net: ['Net P&L', row => dailySigned(row.net), row => dailyTone(row.net)],
+      trades: ['Trades', row => count(row.trades)],
+      won: ['Won', row => count(row.won)],
+      lost: ['Lost', row => count(row.lost)],
+      rate: ['Win rate', dailyRate],
+      trading: ['Trading', row => dailySigned(row.trading), row => dailyTone(row.trading)],
+      fees: ['Fees', row => fee(row.fees)],
+      funding: ['Funding', row => dailySigned(row.funding), row => dailyTone(row.funding)],
+      notional: ['Entry notional', row => amount(row.notional)],
+    };
+    const table = (heading, keys) => {
+      const cells = keys.map(key => columns[key]);
+      const line = (name, row) => `<tr><th scope="row">${esc(name)}${row.partial ? ' *' : ''}</th>`
+        + cells.map(([, format, tone]) => `<td class="${tone?.(row) ?? ''}">${format(row)}</td>`).join('') + '</tr>';
+      return `<table><thead><tr><th scope="col">${heading}</th>`
+        + keys.map((key, index) => `<th scope="col">${key === 'notional' && heading === 'Exchange' ? 'Entry size' : cells[index][0]}</th>`).join('')
+        + '</tr></thead><tbody>'
+        + (venues.length ? venues.map(row => line(row.name, row)).join('') : `<tr><td class="daily-empty" colspan="${keys.length + 1}">No exchange data</td></tr>`)
+        + '</tbody><tfoot>' + line('Total', total) + '</tfoot></table>';
+    };
+    const tabs = [
+      ['overview', 'Overview', ['net', 'trades', 'rate'], 'Each trade counts once in Total. Win rate uses the combined result of the pair.'],
+      ['pnl', 'P&L', ['trading', 'fees', 'funding'], 'Net P&L includes trading P&L, fees and funding.'],
+      ['trades', 'Trades', ['won', 'lost', 'notional'], 'Trade return uses entry notional in this mode.'],
+    ];
+    return `<article class="daily" data-tone="${scene}">
+      <header class="daily-hero">
+        <div class="daily-art" aria-hidden="true"></div>
+        <div class="daily-brandline"><span class="daily-brand">Carry</span><span class="daily-mode"><span class="daily-dot" aria-hidden="true"></span>${mode.toUpperCase()}</span></div>
+        <h1>Daily <span class="daily-mobile">report</span><span class="daily-desktop">Report Details</span></h1>
+        <time class="daily-date"><span class="daily-mobile">${shortDate} · Vancouver</span><span class="daily-desktop">${longDate} · Vancouver time</span></time>
+        <div class="daily-headline daily-mobile"><small>Net P&L · USDT</small><strong>${dailySigned(total.net)}</strong></div>
+      </header>
+      <div class="daily-body">
+        <div class="daily-mobile"><dl class="daily-metrics">${tradeReturn}${closedTrades}${stat('Win rate', dailyRate(total))}</dl></div>
+        <div class="daily-desktop">
+          <dl class="daily-metrics">${stat('Net P&L', dailySigned(total.net) + ' <small>USDT</small>', dailyTone(total.net))}${tradeReturn}${closedTrades}</dl>
+          <dl class="daily-components">${stat('Trading P&L', dailySigned(total.trading), dailyTone(total.trading))}${stat('Fees', fee(total.fees))}${stat('Funding', dailySigned(total.funding), dailyTone(total.funding))}${stat('Entry notional', amount(total.notional))}</dl>
+        </div>
+        ${partial ? '<p class="daily-partial">Partial accounting · amounts reflect recorded data. Affected rows are marked with *.</p>' : ''}
+        <section class="daily-mobile">
+          <div class="daily-heading"><h2>By exchange</h2><span>USDT</span></div>
+          <div class="daily-tabs" role="tablist" aria-label="Exchange breakdown">
+            ${tabs.map(([id, label], i) => `<button type="button" role="tab" id="daily-tab-${id}" aria-controls="daily-panel-${id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${label}</button>`).join('')}
+          </div>
+          ${tabs.map(([id, , keys, note], i) => `<div id="daily-panel-${id}" data-panel="${id}" role="tabpanel" aria-labelledby="daily-tab-${id}" tabindex="0"${i ? ' hidden' : ''}>${table('Exchange', keys)}<p class="daily-note">${note}</p></div>`).join('')}
+        </section>
+        <section class="daily-desktop">
+          <div class="daily-heading"><h2>Venue breakdown</h2><span>Amounts in USDT</span></div>
+          ${table('Venue', ['net', 'trades', 'won', 'lost', 'rate', 'trading', 'fees', 'funding', 'notional'])}
+          <p class="daily-note">Each trade counts once in Total. Win rate uses the combined result of the pair. Trade return uses entry notional in this mode.</p>
+        </section>
+      </div>
+    </article>`;
+  }
+
+  /** Normalize the position and daily report wire formats. */
   function normalize(d) {
     if (!d || typeof d !== 'object') throw new Error('Unrecognized link data');
+    if (d.v === 3) return normalizeDaily(d);
     // Capital: ca is the notional at the actual entry fills, cap the planned
     // notional (links sent before ca, or fills the notifier could not price).
     const actual = n(d.ca);
@@ -445,6 +659,7 @@ const CarryDetails = (() => {
   const legNote = state => ({ none: 'Not filled', partial: 'Partly filled', full: 'Filled', 'partial-flat': 'Partly filled · closed back', 'full-flat': 'Filled · closed back', filled: 'Fill recorded', 'filled-exit': 'Filled · closed back', 'no-price': 'No fill price recorded' })[state] ?? '';
 
   function render(d) {
+    if (d.version === 3) return renderDaily(d);
     if (d.open) return renderOpen(d);
     const rollback = ROLLBACKS.includes(d.reason);
     // Art and marks follow the close reason for rollbacks and the recorded
@@ -567,6 +782,54 @@ const CarryDetails = (() => {
   return { decode, normalize, render, esc };
 })();
 
+function bindDailyTabs(root) {
+  // Measure in the current font after a tab or viewport change. Keep long
+  // amounts together without shrinking the rest of the report.
+  const fitAmounts = () => {
+    const fields = [...root.querySelectorAll('.daily-headline strong, .daily dd, .daily td:not(.daily-empty)')]
+      .filter(field => field.clientWidth);
+    for (const field of fields) {
+      field.style.fontSize = '';
+      field.style.whiteSpace = 'nowrap';
+    }
+    const sizes = fields.map(field => {
+      const style = getComputedStyle(field);
+      const width = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      const needed = range.getBoundingClientRect().width;
+      return needed > width ? Math.max(10, parseFloat(style.fontSize) * (width - 1) / needed) : null;
+    });
+    fields.forEach((field, i) => {
+      field.style.whiteSpace = '';
+      if (sizes[i]) field.style.fontSize = sizes[i] + 'px';
+    });
+  };
+  window.addEventListener('resize', fitAmounts);
+  document.fonts.ready.then(fitAmounts);
+  const tabs = [...root.querySelectorAll('.daily-tabs button')];
+  const activate = (active, focus) => {
+    for (const tab of tabs) {
+      const selected = tab === active;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+    }
+    fitAmounts();
+    if (focus) active.focus();
+  };
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => activate(tab, false));
+    tab.addEventListener('keydown', event => {
+      const targets = { ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 };
+      if (!Object.hasOwn(targets, event.key)) return;
+      event.preventDefault();
+      activate(tabs[targets[event.key]], true);
+    });
+  });
+}
+
 // Opening flourish on the venues row: the two venues stand close together
 // with a VS between them, then slide apart to their places as the VS shrinks
 // away and the usual arrows appear. Once, on page open; skipped when the
@@ -635,7 +898,19 @@ function intro(root) {
     button.copiedTimer = setTimeout(() => button.classList.remove('cd-copied'), 1400);
   };
   // Inside Telegram the page follows the client's theme; elsewhere the system's.
-  try { tg?.ready(); tg?.expand(); if (tg?.initData) document.documentElement.dataset.theme = tg.colorScheme; } catch {}
+  try {
+    if (tg?.initData) {
+      const syncTheme = () => {
+        if (tg.colorScheme === 'light' || tg.colorScheme === 'dark') {
+          document.documentElement.dataset.theme = tg.colorScheme;
+        }
+      };
+      syncTheme();
+      tg.onEvent?.('themeChanged', syncTheme);
+    }
+    tg?.ready();
+    tg?.expand();
+  } catch {}
   const app = document.getElementById('app');
   app.addEventListener('click', event => {
     const copy = event.target.closest('button.cd-id');
@@ -651,8 +926,15 @@ function intro(root) {
   const raw = tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam') || params.get('d');
   if (!raw) { app.innerHTML = '<p class="empty">Open this page from a carry notification.</p>'; return; }
   try {
-    app.innerHTML = CarryDetails.render(CarryDetails.normalize(await CarryDetails.decode(raw)));
-    intro(app);
+    const details = CarryDetails.normalize(await CarryDetails.decode(raw));
+    app.innerHTML = CarryDetails.render(details);
+    if (details.version === 3) {
+      document.body.classList.add('daily-page');
+      document.title = 'carry · daily report';
+      bindDailyTabs(app);
+    } else {
+      intro(app);
+    }
   } catch (error) {
     app.innerHTML = '<p class="empty">Could not read the link: ' + CarryDetails.esc(error.message) + '</p>';
   }

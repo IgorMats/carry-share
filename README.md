@@ -3,12 +3,19 @@
 Static page for the carry Telegram notifier's "Details" button. Opened as a
 Telegram Mini App via a direct link (`https://t.me/<bot>/<app>?startapp=…`); the
 position's summary is packed into `startapp` (base64url of raw-deflated
-compact JSON, see `notify/share-link.mjs` in carry-web). The notifier writes
-format version 2; the page still reads version 1 for links already sent.
+compact JSON, see `notify/share-link.mjs` in carry-web). Position snapshots use
+format version 2. The page still reads version 1 for links already sent.
 Close cards link to the closed position; opening cards link to an open
 position snapshot (version 2 with `st: 'o'`).
 Nothing is fetched or stored: the page only decodes and renders what the link
 carries. Open `index.html?d=<payload>` (or `#d=`) to view outside Telegram.
+
+Daily reports use version 3. The snapshot includes the report date, execution
+mode, currency, overall totals and per-exchange rows. Overview, P&L and Trades
+share one set of rows on phones. Wide screens show the columns together.
+Trade return uses the engine's total entry notional in the report mode. Partial
+accounting suppresses that percentage. A position counts once in the overall
+total and once on each participating exchange.
 
 The page is a compact report: symbol, position number and ID, Net and Net
 return on notional, venues and directions, capital at the actual entry fills

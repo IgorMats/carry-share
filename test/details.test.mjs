@@ -211,7 +211,7 @@ test('long figures step down instead of overflowing', async () => {
 });
 
 test('malformed or unsupported data is refused or reduced to unknown', async () => {
-  await assert.rejects(open(encode({ v: 3 })), /Unsupported link version/);
+  await assert.rejects(open(encode({ v: 4 })), /Unsupported link version/);
   await assert.rejects(open('not-a-link'));
   const text = words(await open(encode(v2({ n: '5', cap: 'x', lv: 2.5, o: -1, g: 'bad', q: 'bad', L: { a: 1 } }))));
   assert.match(text, /Net result \u2014/); assert.match(text, /Capital · planned \u2014/); assert.match(text, /Leverage \u2014/);
@@ -374,4 +374,79 @@ test('a refreshed open link shows the current P&L beside the capital', async () 
   assert.match(await open(encode(openV2({ pn: 0.5 }))), /cd-pct cd-positive"[^>]*>\+0\.50/);
   assert.ok(!(await open(encode(openV2()))).includes('Current P&amp;L'), 'older links have none');
   assert.ok(!(await open(encode(openV2({ pn: 2, cs: 'c', cg: [0.0018, 0.0016], ct: 1793735993 })))).includes('Current P&amp;L'), 'none once closed');
+});
+
+const daily = extra => ({
+  v: 3, d: '2026-12-03', m: 'live', c: 'USDT',
+  t: [27.84, 34.36, 8.14, 1.62, 6628.57, 18, 13, 5, 0, 0],
+  r: [
+    ['Binance', 17.16, 18.71, 2.81, 1.26, 2100, 12, 9, 3, 0, 0],
+    ['Hyperliquid', -5.67, -4.13, 1.36, -0.18, 1168.57, 6, 5, 1, 0, 0],
+  ],
+  ...extra,
+});
+
+test('daily hash payload uses the shared encoder and renders all breakdowns', async () => {
+  const pack = openEncoder.encodePayload ?? encode;
+  const html = await open(pack(daily()));
+  assert.equal(attr(html, 'data-tone'), 'profit');
+  const text = words(html);
+  assert.match(text, /Dec 3, 2026 · Vancouver December 3, 2026 · Vancouver time/);
+  assert.match(text, /Net P&L · USDT \+27\.84 Trade return \+0\.42% Closed trades 18 Win rate 72%/);
+  assert.match(text, /Binance \+17\.16 12 75% Hyperliquid −5\.67 6 83% Total \+27\.84 18 72%/);
+  assert.match(text, /Binance \+18\.71 −2\.81 \+1\.26 Hyperliquid −4\.13 −1\.36 −0\.18/);
+  assert.match(text, /Binance 9 3 2,100\.00/);
+  assert.match(text, /Venue Net P&L Trades Won Lost Win rate Trading Fees Funding Entry notional/);
+  assert.equal((html.match(/aria-selected="true"/g) || []).length, 1);
+});
+
+test('daily preserves tiny signs and uses toFixed at display boundaries', async () => {
+  const html = await open(encode(daily({
+    m: 'paper', t: [-0.0008, 2.675, 0.000001, -0.000001, 100, 1, 0, 1, 0, 0],
+  })));
+  assert.equal(attr(html, 'data-tone'), 'loss');
+  assert.match(words(html), /PAPER.*−0\.0008 Trade return −0\.0008%/);
+  assert.match(words(html), /Trading P&L \+2\.67 Fees −1\.0e-6 Funding −1\.0e-6/);
+});
+
+test('daily partial rows suppress the return and keep the known win counts', async () => {
+  const html = await open(encode(daily({
+    t: [2, 3, 1, null, 100, 5, 2, 1, 2, 0],
+    r: [['Venue', 2, 3, 1, null, 100, 5, 2, 1, 0, 1]],
+  })));
+  assert.match(words(html), /Trade return N\/A Closed trades 5 Win rate 67%/);
+  assert.match(words(html), /Partial accounting/);
+  assert.match(words(html), /Venue \* \+2\.00 5 67% Total \* \+2\.00/);
+  const venueOnly = await open(encode(daily({ r: [['Venue', ...daily().t.slice(0, -1), 1]] })));
+  assert.match(words(venueOnly), /Trade return N\/A/);
+});
+
+test('daily uses neutral styling for zero and unavailable values', async () => {
+  const zero = await open(encode(daily({ m: 'simulation', t: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], r: [] })));
+  assert.equal(attr(zero, 'data-tone'), 'neutral');
+  assert.match(words(zero), /0\.00 Trade return N\/A Closed trades 0 Win rate N\/A/);
+  assert.match(words(zero), /No exchange data/);
+  const missing = await open(encode(daily({ t: [null, null, null, null, null, null, null, null, null, 0], r: [] })));
+  assert.equal(attr(missing, 'data-tone'), 'neutral');
+  assert.match(words(missing), /Net P&L · USDT N\/A Trade return N\/A Closed trades N\/A Win rate N\/A/);
+});
+
+test('daily validation rejects malformed rows and dates, and escapes untrusted venue names', async () => {
+  const malicious = '<img src=x onerror=alert(1)>';
+  const escaped = await open(encode(daily({ r: [[malicious, ...daily().t]] })));
+  assert.ok(escaped.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(!escaped.includes(malicious));
+  for (const bad of [{ d: '2026-02-29' }, { m: 'prod' }, { c: 'BTC' }, { r: [null] },
+    { t: ['27.84', ...daily().t.slice(1)] }, { t: [...daily().t.slice(0, -1), true] },
+    { t: [...daily().t.slice(0, 5), -1, 0, 0, 0, 0] }]) {
+    await assert.rejects(open(encode(daily(bad))), /Invalid daily report/);
+  }
+  await assert.rejects(open(encode({ blob: 'x'.repeat(150000) })), /Link data is too large/);
+});
+
+test('daily fees include positive rebates and entry size follows compact rounding', async () => {
+  const html = await open(encode(daily({ t: [2, 1, -1, 0, 1000.125, 1, 1, 0, 0, 0],
+    r: [['Venue', 2, 1, -1, 0, 2.675, 1, 1, 0, 0, 0]] })));
+  assert.match(words(html), /Fees \+1\.00 Funding 0\.00 Entry notional 1,000\.13/);
+  assert.match(words(html), /Venue 1 0 2\.67/);
 });
