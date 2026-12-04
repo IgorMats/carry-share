@@ -256,6 +256,13 @@ test('open slippage is available on entry while exit is still pending', async ()
   assert.match(words(html), /Exit Target 0\.180% Actual — Position still open Pending/);
 });
 
+test('the opening card link, once closed, also swaps the exit row to venues', async () => {
+  const html = await open(encode(openV2({ ep: 1, sl: [0.0012, -0.0004, -0.0042, 0.00006], sf: [2, 2], cg: [0.0042, 0.0063], ct: 1793735993, cs: 'c' })));
+  assert.match(html, /aria-label="Entry slippage by venue"/);
+  assert.match(html, /aria-label="Exit slippage by venue"/);
+  assert.match(words(html), /Bybit \+0\.006% Binance −0\.420% by venue/);
+});
+
 test('open snapshot: forecast tones, return basis, short holding', async () => {
   const loss = await open(encode(openV2({ n: -1.2, r: -0.0024, f: -0.05, rb: 'm', h: 0.25 }))), text = words(loss);
   assert.equal(attr(loss, 'data-event'), 'open'); assert.equal(attr(loss, 'data-result'), 'negative');

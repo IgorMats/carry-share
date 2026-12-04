@@ -768,7 +768,7 @@ const CarryDetails = (() => {
       + '<div class="cd-section-title"><h2>Spread execution</h2><span>' + refList(refLabel(d.entryKind), 'Target') + ' → actual fill</span></div>'
       + '<div class="cd-execution">'
       + comparison('Entry', refLabel(d.entryKind), d.entryRef, d.firstLot ? 'Actual · first lot' : 'Actual', d.entryFill, true, 'Not recorded', { slip: slippage(d, 'entry') })
-      + (d.closedAt != null ? comparison('Exit', 'Target', d.exitRef, 'Actual', d.exitFill, false, 'Not recorded')
+      + (d.closedAt != null ? comparison('Exit', 'Target', d.exitRef, 'Actual', d.exitFill, false, 'Not recorded', { slip: slippage(d, 'exit') })
         : comparison('Exit', 'Target', d.exitRef, 'Actual', d.currentAt != null ? d.exitFill : null, false, 'Position still open',
           { unavailable: 'Pending', toTarget: d.currentAt != null ? 'as of ' + clock(d.currentAt) : null, marked: d.reached }))
       + '</div>'
