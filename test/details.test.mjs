@@ -178,7 +178,7 @@ test('v2 scale rollback: a real position closed by the rollback', async () => {
   const html = await open(encode(v2({ cr: 'scale_rollback_failed', n: -2.18, r: -0.00436, k: 1, ns: 2 })));
   const text = words(html);
   assert.equal(attr(html, 'data-event'), 'rollback');
-  assert.match(text, /SCALE ROLLBACK · LIVE/); assert.match(text, /Scale-in rolled back A scale-in could not be hedged/);
+  assert.match(text, /SCALE-IN IMBALANCE · LIVE/); assert.match(text, /Protective close Carry could not reconcile the two legs after a scale-in/);
   assert.match(text, /Holding time 2h 18m 39s/); assert.match(text, /Actual · first lot/); assert.match(html, /cd-negative">\u22120\.4360%/);
   assert.match(text, /Leverage 3×/); assert.ok(!text.includes('No paired'));
 });

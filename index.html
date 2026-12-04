@@ -666,7 +666,7 @@ const CarryDetails = (() => {
     // Net otherwise; an unknown Net implies neither profit nor loss.
     const result = d.net == null ? 'unknown' : d.net < 0 ? 'negative' : 'positive';
     const event = rollback ? 'rollback' : { unknown: 'unknown', negative: 'loss', positive: 'profit' }[result];
-    const status = (d.reason === 'scale_rollback_failed' ? 'SCALE ROLLBACK' : d.reason === 'partial_entry_rollback' ? 'ROLLBACK' : 'CLOSED') + (d.mode ? ' · ' + modeLabel(d.mode) : '');
+    const status = (d.reason === 'scale_rollback_failed' ? 'SCALE-IN IMBALANCE' : d.reason === 'partial_entry_rollback' ? 'ROLLBACK' : 'CLOSED') + (d.mode ? ' · ' + modeLabel(d.mode) : '');
     const no = number(d.id);
     const unpaired = !d.paired;
 
@@ -674,7 +674,7 @@ const CarryDetails = (() => {
     const callout = !rollback ? '' : '<div class="cd-event" role="note"><div class="cd-event-icon">' + icon.rewind + '</div><div>'
       + (d.reason === 'partial_entry_rollback'
         ? '<h2>Entry rolled back</h2><p>The entry did not form a hedged pair.</p>'
-        : '<h2>Scale-in rolled back</h2><p>A scale-in could not be hedged, so the whole position was closed.</p>')
+        : '<h2>Protective close</h2><p>Carry could not reconcile the two legs after a scale-in, so the whole position was closed.</p>')
       + '</div></div>';
 
     const venue = (side, name, state, right) => {
