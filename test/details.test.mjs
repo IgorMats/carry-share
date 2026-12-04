@@ -102,6 +102,16 @@ test('v2 with ep: the entry is compared with its plan, and the subtitle names ev
 
 const toggles = html => [...html.matchAll(/<button\b[^>]*class="cd-delta cd-delta-toggle[^"]*"[^>]*>[\s\S]*?<\/button>/g)].map(match => match[0]);
 
+test('the position ID is a copy button; a missing ID stays a plain dash', async () => {
+  for (const data of [v2({}), v2({ st: 'o' })]) {
+    const html = await open(encode(data));
+    assert.match(html, /<button type="button" class="cd-id" data-copy="exec-auto-1805522" title="Copy position ID"[^>]*>exec-auto-1805522<\/button>/);
+  }
+  const none = await open(encode(v2({ id: undefined })));
+  assert.match(none, /<span class="cd-id">\u2014<\/span>/);
+  assert.ok(!none.includes('data-copy'));
+});
+
 test('with slippage the delta row keeps its text and swaps to venue values on tap', async () => {
   const data = v2({ ep: 1, L: 'BINGX', S: 'OKX', sl: [0.0002, 0.00006, -0.0001, -0.00006] });
   const html = await open(encode(data));
@@ -145,7 +155,7 @@ test('absent or entirely unknown slippage keeps the original spread delta rows',
   assert.match(html, /cd-delta cd-negative">.*<span>0\.026 pp worse<\/span><span>vs plan<\/span>/);
   assert.match(html, /cd-delta cd-positive">.*<span>0\.016 pp better<\/span><span>vs plan<\/span>/);
   assert.ok(!html.includes('cd-slip'));
-  assert.ok(!html.includes('<button'));
+  assert.ok(!html.includes('cd-delta-toggle'));
   assert.equal(await open(encode(v2({ ep: 1, sl: [null, null, null, null] }))), html);
 });
 

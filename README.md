@@ -19,6 +19,7 @@ against; links without `ep` carry the decision signal instead), the exit
 spread against the close signal or the exit's planned close prices,
 timestamps in Pacific time and the close reason. Entry and scale rollbacks get the panic art and a short note
 whatever the sign of Net; values the record does not hold show a dash.
+A tap on the position ID copies it.
 
 Links with `sl` (each leg's fill against its planned price, 2026-12-03) make
 the entry and exit delta rows tappable: a tap swaps the row to the slippage of

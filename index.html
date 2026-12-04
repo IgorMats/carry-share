@@ -70,6 +70,11 @@
   .cd-position { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font-size: 11px; color: #bdc5ce; margin-top: 6px; }
   .cd-number { color: #e8d5a6; font-weight: 700; white-space: nowrap; }
   .cd-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; overflow-wrap: anywhere; user-select: all; }
+  /* The position ID copies itself on tap; a short "Copied" follows it. */
+  button.cd-id { appearance: none; background: none; border: 0; padding: 0; margin: 0; color: inherit; text-align: left; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  button.cd-id:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+  button.cd-id.cd-copied::after { content: '\00a0· Copied'; font-family: CarryManrope, system-ui, sans-serif; font-weight: 700; color: #65dfba; }
+  .cd-window[data-event="open"] button.cd-id.cd-copied::after { color: #0b8a66; }
 
   .cd-body { padding: 0 28px 22px; }
   .cd-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 23px 0 19px; border-bottom: 1px solid var(--line); }
@@ -378,6 +383,9 @@ const CarryDetails = (() => {
     return words[0].toUpperCase() + words.slice(1);
   };
   const pair = symbol => symbol ? symbol.split(':')[0].split('/').join(' / ') : DASH;
+  // The position ID, a button that copies it (the page script handles the tap).
+  const idTag = id => id ? '<button type="button" class="cd-id" data-copy="' + esc(id) + '" title="Copy position ID" aria-label="Copy position ID ' + esc(id) + '">' + esc(id) + '</button>'
+    : '<span class="cd-id">' + DASH + '</span>';
   const number = id => { const m = /(\d{3,})$/.exec(id ?? ''); return m ? m[1].replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009') : null; };
 
   // One leg's slippage to three decimals: red worse, green better, neutral when it rounds to zero.
@@ -475,7 +483,7 @@ const CarryDetails = (() => {
       + '<header class="cd-hero"><div class="cd-art" aria-hidden="true"></div>'
       + '<div class="cd-brandline"><div class="cd-brand">Carry</div><div class="cd-state"><span class="cd-dot"></span><span class="cd-state-text">' + esc(status) + '</span></div></div>'
       + '<h1 class="cd-name">' + esc(pair(d.symbol)) + '</h1>'
-      + '<div class="cd-position">' + (no ? '<span class="cd-number">#' + esc(no) + '</span><span aria-hidden="true">·</span>' : '') + '<span class="cd-id">' + esc(d.id ?? DASH) + '</span></div></header>'
+      + '<div class="cd-position">' + (no ? '<span class="cd-number">#' + esc(no) + '</span><span aria-hidden="true">·</span>' : '') + idTag(d.id) + '</div></header>'
       + '<div class="cd-body">'
       + '<div class="cd-summary"><div><div class="cd-label">Net result</div><p class="cd-net"><strong class="cd-amount' + (d.net != null && d.net < 0 ? ' cd-negative' : d.net == null ? ' cd-unknown' : '') + wide(netText, 8) + '">' + netText + '</strong><span class="cd-currency">USDT</span></p></div>'
       + '<div class="cd-return"><div class="cd-label">Net return</div><strong class="' + tone(d.ret) + wide(retText, 8) + '">' + retText + '</strong><span>' + (d.ret != null ? 'on notional' : unpaired ? 'No paired position' : 'Not recorded') + '</span></div></div>'
@@ -529,7 +537,7 @@ const CarryDetails = (() => {
       + '<header class="cd-hero"><div class="cd-art" aria-hidden="true"></div>'
       + '<div class="cd-brandline"><div class="cd-brand">Carry</div><div class="cd-state"><span class="cd-dot"></span><span class="cd-state-text">' + esc(status) + '</span></div></div>'
       + '<h1 class="cd-name">' + esc(pair(d.symbol)) + '</h1>'
-      + '<div class="cd-position">' + (no ? '<span class="cd-number">#' + esc(no) + '</span><span aria-hidden="true">·</span>' : '') + '<span class="cd-id">' + esc(d.id ?? DASH) + '</span></div></header>'
+      + '<div class="cd-position">' + (no ? '<span class="cd-number">#' + esc(no) + '</span><span aria-hidden="true">·</span>' : '') + idTag(d.id) + '</div></header>'
       + '<div class="cd-body">'
       + '<div class="cd-summary"><div><div class="cd-label">Expected net</div><p class="cd-net"><strong class="cd-amount' + (d.net != null && d.net < 0 ? ' cd-negative' : d.net == null ? ' cd-unknown' : '') + wide(netText, 8) + '">' + netText + '</strong><span class="cd-currency">USDT</span></p>'
       + '<span class="cd-note">' + (d.net != null ? 'Forecast · excl. funding' : 'Not forecast') + '</span></div>'
@@ -606,10 +614,32 @@ function intro(root) {
 
 (async () => {
   const tg = window.Telegram?.WebApp;
+  // Copies the position ID on tap: the Clipboard API where the WebView allows
+  // it, a hidden textarea otherwise; "Copied" shows for a moment and Telegram
+  // gives a light haptic tick.
+  window.copyId = async (button, tg) => {
+    const id = button.dataset.copy;
+    let done = false;
+    try { await navigator.clipboard.writeText(id); done = true; } catch {}
+    if (!done) {
+      const area = Object.assign(document.createElement('textarea'), { value: id, readOnly: true });
+      area.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.appendChild(area); area.select();
+      try { done = document.execCommand('copy'); } catch {}
+      area.remove();
+    }
+    if (!done) return;
+    try { tg?.HapticFeedback?.notificationOccurred('success'); } catch {}
+    button.classList.add('cd-copied');
+    clearTimeout(button.copiedTimer);
+    button.copiedTimer = setTimeout(() => button.classList.remove('cd-copied'), 1400);
+  };
   // Inside Telegram the page follows the client's theme; elsewhere the system's.
   try { tg?.ready(); tg?.expand(); if (tg?.initData) document.documentElement.dataset.theme = tg.colorScheme; } catch {}
   const app = document.getElementById('app');
   app.addEventListener('click', event => {
+    const copy = event.target.closest('button.cd-id');
+    if (copy) { copyId(copy, tg); return; }
     const button = event.target.closest('.cd-delta-toggle');
     if (!button) return;
     const showVenues = button.getAttribute('aria-pressed') === 'false';
