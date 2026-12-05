@@ -98,6 +98,11 @@
   .cd-venue strong { font-weight: 750; font-size: 14px; overflow-wrap: anywhere; text-transform: uppercase; }
   .cd-venue-note { flex-basis: 100%; color: var(--dim); font-size: 10px; }
   .cd-side { font-size: 9px; font-weight: 800; letter-spacing: .8px; padding: 3px 6px; border-radius: 5px; }
+  /* With pm a tap on the venues row swaps LONG and SHORT for each leg's price move. */
+  .cd-venues[aria-pressed] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .cd-venues[aria-pressed]:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 2px; }
+  .cd-side-move { font-variant-numeric: tabular-nums; }
+  .cd-venues[aria-pressed="true"] .cd-side-word, .cd-venues:not([aria-pressed="true"]) .cd-side-move { display: none; }
   .cd-long { color: var(--green); background: var(--green-tint); }
   .cd-short { color: var(--red); background: var(--red-tint); }
   .cd-bridge { color: var(--gold); display: flex; align-items: center; position: relative; }
@@ -363,6 +368,15 @@ const CarryDetails = (() => {
     const side = (long, short, f) => ({ long: n(long), short: n(short), first: f === 2 ? 'short' : f === 1 ? 'long' : null });
     return { entry: side(sl[0], sl[1], first[0]), exit: side(sl[2], sl[3], first[1]) };
   };
+  // pm (version 2): each leg's price move as a fraction of its entry price,
+  // [long, short]: entry fill to exit fill once closed, to the current close
+  // price on an open snapshot. A missing leg is unknown; links without pm
+  // keep the venues row as it was.
+  const moveOf = pm => {
+    if (!Array.isArray(pm)) return null;
+    const move = [n(pm[0]), n(pm[1])];
+    return move.some(v => v != null) ? move : null;
+  };
 
   function normalizeDaily(data) {
     const invalid = () => { throw new Error('Invalid daily report'); };
@@ -532,7 +546,7 @@ const CarryDetails = (() => {
           entryRef: n(g[0]), entryKind, entryFill: n(g[1]), firstLot: d.k === 1,
           exitRef: at != null && n(cg[0]) != null ? n(cg[0]) : target ? n(g[2]) : null, exitKind: target ? 'target' : null, exitParts: null,
           exitFill: now, currentAt: closedNow ? null : now != null ? at : null, closedAt: closedNow ? at : null, reached: d.cx === 1,
-          legs: null, scaled: 0, slip: slipOf(d.sl, d.sf) };
+          legs: null, scaled: 0, slip: slipOf(d.sl, d.sf), move: moveOf(d.pm) };
       }
       // Only an explicit entry rollback means no hedged pair; a missing entry
       // time on another close is just unknown.
@@ -546,7 +560,7 @@ const CarryDetails = (() => {
         exitRef: paired && kind ? n(g[2]) : null, exitKind: kind, exitParts: Number.isInteger(d.xp) && d.xp > 1 ? d.xp : null,
         exitFill: paired ? n(g[3]) : null,
         legs: paired ? null : Array.isArray(d.q) ? [legV2(d.q[0]), legV2(d.q[1])] : [null, null],
-        scaled: Number.isInteger(d.ns) && d.ns > 0 ? d.ns : 0, slip: paired ? slipOf(d.sl, d.sf) : null };
+        scaled: Number.isInteger(d.ns) && d.ns > 0 ? d.ns : 0, slip: paired ? slipOf(d.sl, d.sf) : null, move: paired ? moveOf(d.pm) : null };
     }
     throw new Error('Unsupported link version');
   }
@@ -602,6 +616,14 @@ const CarryDetails = (() => {
   const idTag = id => id ? '<button type="button" class="cd-id" data-copy="' + esc(id) + '" title="Copy position ID" aria-label="Copy position ID ' + esc(id) + '">' + esc(id) + '</button>'
     : '<span class="cd-id">' + DASH + '</span>';
   const number = id => { const m = /(\d{3,})$/.exec(id ?? ''); return m ? m[1].replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009') : null; };
+
+  // A leg's LONG or SHORT tag; with a price move it also holds the move,
+  // shown in its place while the venues row is pressed.
+  const sideTag = (side, move) => '<span class="cd-side cd-' + side + '"><span class="cd-side-word">' + side.toUpperCase() + '</span>'
+    + (move ? '<span class="cd-side-move">' + signedPct(move[side === 'long' ? 0 : 1], 2) + '</span>' : '') + '</span>';
+  // The venues row opening tag: a toggle when the link carries price moves.
+  const venuesRow = move => '<div class="cd-venues" aria-label="Exchanges and position directions' + (move ? '; tap to show each leg\'s price move' : '') + '"'
+    + (move ? ' role="button" tabindex="0" aria-pressed="false"' : '') + '>';
 
   // One leg's slippage to three decimals: red worse, green better, neutral when it rounds to zero.
   function slipValue(value) {
@@ -679,7 +701,7 @@ const CarryDetails = (() => {
       + '</div></div>';
 
     const venue = (side, name, state, right) => {
-      const tag = '<span class="cd-side cd-' + side + '">' + side.toUpperCase() + '</span>', label = '<strong>' + esc(name ?? DASH) + '</strong>';
+      const tag = sideTag(side, d.move), label = '<strong>' + esc(name ?? DASH) + '</strong>';
       const note = state ? '<span class="cd-venue-note">' + esc(legNote(state)) + '</span>' : '';
       return '<div class="cd-venue">' + (right ? label + tag : tag + label) + note + '</div>';
     };
@@ -703,7 +725,7 @@ const CarryDetails = (() => {
       + '<div class="cd-body">'
       + '<div class="cd-summary"><div><div class="cd-label">Net result</div><p class="cd-net"><strong class="cd-amount' + (d.net != null && d.net < 0 ? ' cd-negative' : d.net == null ? ' cd-unknown' : '') + wide(netText, 8) + '">' + netText + '</strong><span class="cd-currency">USDT</span></p></div>'
       + '<div class="cd-return"><div class="cd-label">Net return</div><strong class="' + tone(d.ret) + wide(retText, 8) + '">' + retText + '</strong><span>' + (d.ret != null ? 'on notional' : unpaired ? 'No paired position' : 'Not recorded') + '</span></div></div>'
-      + '<div class="cd-venues" aria-label="Exchanges and position directions">' + venue('long', d.long, legs[0], false)
+      + venuesRow(d.move) + venue('long', d.long, legs[0], false)
       + '<div class="cd-bridge" aria-hidden="true">' + (unpaired ? icon.unlink : icon.swap) + '</div>' + venue('short', d.short, legs[1], true) + '</div>'
       + callout
       + '<dl class="cd-overview">'
@@ -731,7 +753,7 @@ const CarryDetails = (() => {
     const status = 'OPEN' + (d.mode ? ' · ' + modeLabel(d.mode) : '');
     const no = number(d.id);
     const venue = (side, name, right) => {
-      const tag = '<span class="cd-side cd-' + side + '">' + side.toUpperCase() + '</span>', label = '<strong>' + esc(name ?? DASH) + '</strong>';
+      const tag = sideTag(side, d.move), label = '<strong>' + esc(name ?? DASH) + '</strong>';
       return '<div class="cd-venue">' + (right ? label + tag : tag + label) + '</div>';
     };
     // Actual holding time on a refreshed link: to the close once closed, to
@@ -758,7 +780,7 @@ const CarryDetails = (() => {
       + '<div class="cd-summary"><div><div class="cd-label">Expected net</div><p class="cd-net"><strong class="cd-amount' + (d.net != null && d.net < 0 ? ' cd-negative' : d.net == null ? ' cd-unknown' : '') + wide(netText, 8) + '">' + netText + '</strong><span class="cd-currency">USDT</span></p>'
       + '<span class="cd-note">' + (d.net != null ? 'Forecast · excl. funding' : 'Not forecast') + '</span></div>'
       + '<div class="cd-return"><div class="cd-label">Expected return</div><strong class="' + tone(d.ret) + wide(retText, 8) + '">' + retText + '</strong><span>' + (d.ret != null ? 'on ' + d.retBasis : 'Not forecast') + '</span></div></div>'
-      + '<div class="cd-venues" aria-label="Exchanges and position directions">' + venue('long', d.long, false)
+      + venuesRow(d.move) + venue('long', d.long, false)
       + '<div class="cd-bridge" aria-hidden="true">' + icon.swap + '</div>' + venue('short', d.short, true) + '</div>'
       + '<dl class="cd-overview">'
       + '<div><dt>Capital · ' + d.capitalKind + '</dt><dd class="' + (d.capital == null ? 'cd-unknown' : '') + '">' + money(d.capital) + (d.capital == null ? '' : ' <span class="cd-unit">USDT</span>') + (d.pnl == null ? '' : '<span class="cd-pct ' + tone(d.pnl) + '" title="Current P&amp;L">' + signed(d.pnl, 2) + ' USDT</span>') + '</dd></div>'
@@ -916,12 +938,20 @@ function intro(root) {
   app.addEventListener('click', event => {
     const copy = event.target.closest('button.cd-id');
     if (copy) { copyId(copy, tg); return; }
+    const row = event.target.closest('.cd-venues[aria-pressed]');
+    if (row) { row.setAttribute('aria-pressed', String(row.getAttribute('aria-pressed') === 'false')); return; }
     const button = event.target.closest('.cd-delta-toggle');
     if (!button) return;
     const showVenues = button.getAttribute('aria-pressed') === 'false';
     button.querySelector('.cd-delta-main').hidden = showVenues;
     button.querySelector('.cd-delta-venues').hidden = !showVenues;
     button.setAttribute('aria-pressed', String(showVenues));
+  });
+  app.addEventListener('keydown', event => {
+    const row = event.target.closest?.('.cd-venues[aria-pressed]');
+    if (!row || event.target !== row || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    row.setAttribute('aria-pressed', String(row.getAttribute('aria-pressed') === 'false'));
   });
   const params = new URLSearchParams(location.search + '&' + location.hash.replace(/^#/, ''));
   const raw = tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam') || params.get('d');

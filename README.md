@@ -33,6 +33,13 @@ the entry and exit delta rows tappable: a tap swaps the row to the slippage of
 each venue and back, the leg sent first on the left (`sf`; long first when
 unknown or both legs went together). Links without `sl` render as before.
 
+Links with `pm` (each leg's price move, 2026-12-05) make the venues row
+tappable: a tap swaps the LONG and SHORT tags for the percentage the price
+of that leg moved since its entry fill, and back. A closed position moves to
+its exit fill; an open snapshot to the price the leg would close at when the
+link was built. A leg settled in another currency uses its native venue
+prices. Links without `pm` keep the row as it was.
+
 The open snapshot uses the same layout with the light opening art and an
 OPEN status: expected net (excluding funding) and expected return on margin
 or notional, forecast holding time and funding, the entry spread against the
@@ -66,3 +73,6 @@ snapshot as a closed position.
 
 Publish this page before deploying a notifier that writes `sl`. The old page
 ignores it, so the per-venue view simply stays hidden.
+
+Publish this page before deploying a notifier that writes `pm`. The old page
+ignores it, so the venues row simply stays as it was.

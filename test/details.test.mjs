@@ -297,6 +297,22 @@ test('open snapshot: unknowns are dashes, never zero', async () => {
   assert.equal(attr(await open(encode(v2({ st: 'z' }))), 'data-event'), 'profit');
 });
 
+test('pm: the venues row becomes a toggle that swaps LONG and SHORT for each leg\'s price move', async () => {
+  const html = await open(encode(v2({ pm: [0.02211, 0.01524] })));
+  assert.match(html, /class="cd-venues"[^>]*role="button" tabindex="0" aria-pressed="false"/);
+  assert.match(html, /cd-side cd-long"><span class="cd-side-word">LONG<\/span><span class="cd-side-move">\+2\.21%<\/span>/);
+  assert.match(html, /cd-side cd-short"><span class="cd-side-word">SHORT<\/span><span class="cd-side-move">\+1\.52%<\/span>/);
+  // A falling leg shows the minus sign; an unknown leg a dash.
+  const down = await open(encode(v2({ pm: [-0.0034, null] })));
+  assert.match(down, /cd-side-move">\u22120\.34%/); assert.match(down, /cd-side-move">\u2014/);
+  // The open snapshot swaps the same way.
+  assert.match(await open(encode(openV2({ pm: [0.001, -0.002] }))), /aria-pressed="false"[\s\S]*cd-side-move">\u22120\.20%/);
+  // Without pm, or on a rollback, the row stays as it was.
+  for (const plain of [await open(encode(v2())), await open(encode(v2({ cr: 'partial_entry_rollback', pm: [0.01, 0.01] }))), await open(encode(v2({ pm: [null, 'x'] })))]) {
+    assert.ok(!plain.includes('cd-side-move')); assert.match(plain, /<div class="cd-venues" aria-label="Exchanges and position directions">/);
+  }
+});
+
 // End to end with the notifier's encoder when the sibling carry-web checkout is present.
 const notifier = new URL('../../carry-web/notify/share-link.mjs', import.meta.url);
 test('notifier payloads render', { skip: !fs.existsSync(notifier) && 'carry-web checkout not found' }, async () => {
