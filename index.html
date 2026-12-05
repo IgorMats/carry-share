@@ -965,11 +965,60 @@ function intro(root) {
       bindDailyTabs(app);
     } else {
       intro(app);
+      live(app, details, tg);
     }
   } catch (error) {
     app.innerHTML = '<p class="empty">Could not read the link: ' + CarryDetails.esc(error.message) + '</p>';
   }
 })();
+
+// Live updates for an open snapshot opened inside Telegram: carry-live on
+// the carry server streams the same summary the notifier packs into the link
+// (server-sent events) while the position is open, and a last one at the
+// close. Access needs Telegram's signed initData from a member of the
+// notifier's chat; refused or unreachable, the page keeps the link's snapshot.
+// Each summary re-renders the page with the pressed toggles kept as they were.
+async function live(app, details, tg) {
+  const LIVE_ORIGIN = 'https://carry.mats.work';
+  if (!details.open || details.closedAt != null || !details.id || !tg?.initData || !window.fetch || !window.TextDecoderStream) return;
+  const url = LIVE_ORIGIN + '/live/positions/' + encodeURIComponent(details.id);
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const update = d => {
+    const pressed = [...app.querySelectorAll('[aria-pressed]')].map(el => el.getAttribute('aria-pressed') === 'true');
+    app.innerHTML = CarryDetails.render(d);
+    app.querySelectorAll('[aria-pressed]').forEach((el, i) => { if (pressed[i]) el.click(); });
+  };
+  let delay = 2000;
+  for (;;) {
+    try {
+      const response = await fetch(url, { headers: { 'X-Telegram-Init-Data': tg.initData }, cache: 'no-store' });
+      if ([400, 401, 403, 404].includes(response.status)) return;
+      if (!response.ok || !response.body) throw new Error('HTTP ' + response.status);
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        let end;
+        while ((end = buffer.indexOf('\n\n')) >= 0) {
+          const block = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          if (/^event: gone$/m.test(block)) return;
+          const data = block.split('\n').filter(line => line.startsWith('data: ')).map(line => line.slice(6)).join('\n');
+          if (!data) continue;
+          const next = CarryDetails.normalize(JSON.parse(data));
+          if (!next.open || next.id !== details.id) continue;
+          update(next);
+          delay = 2000;
+          if (next.closedAt != null) return;
+        }
+      }
+    } catch {}
+    await wait(delay);
+    delay = Math.min(delay * 2, 60000);
+  }
+}
 </script>
 </body>
 </html>

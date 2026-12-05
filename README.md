@@ -10,6 +10,15 @@ position snapshot (version 2 with `st: 'o'`).
 Nothing is fetched or stored: the page only decodes and renders what the link
 carries. Open `index.html?d=<payload>` (or `#d=`) to view outside Telegram.
 
+One exception since 2026-12-05: an open snapshot opened inside Telegram goes
+live. The page asks carry-live on the carry server
+(`https://carry.mats.work/live/positions/<id>`, carry-web `live/server.mjs`)
+for the same summary as server-sent events, sending Telegram's signed
+initData; the server answers only members of the notifier's chat. Each
+summary re-renders the page (pressed toggles stay pressed) until the
+position closes. Refused, unreachable or outside Telegram, the page keeps
+the link's snapshot. Closed positions and daily reports stay snapshots.
+
 Daily reports use version 3. The snapshot includes the report date, execution
 mode, currency, overall totals and per-exchange rows. Overview, P&L and Trades
 share one set of rows on phones. Wide screens show the columns together.
