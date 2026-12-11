@@ -67,7 +67,7 @@ test('legacy v1 hostile text is escaped', async () => {
 test('v2 ordinary gain and loss: colours follow sign; spread quality is separate from profit', async () => {
   const gain = await open(encode(v2())), text = words(gain);
   assert.equal(attr(gain, 'data-event'), 'profit');
-  assert.match(gain, /cd-positive">\+0\.6480%/);
+  assert.match(gain, /cd-positive">\+0\.65%/);
   // Entry fill below the signal: worse, even on a profitable close.
   assert.match(text, /Entry Signal 0\.842% Actual 0\.816% .*0\.026 pp worse vs signal/);
   assert.match(text, /Exit Plan 0\.180% Actual 0\.164% .*0\.016 pp better vs plan/);
@@ -77,7 +77,7 @@ test('v2 ordinary gain and loss: colours follow sign; spread quality is separate
   const loss = await open(encode(v2({ n: -4.86, r: -0.00972, f: -0.12, cr: 'max_holding_elapsed', g: [0.00842, 0.0087, 0.0142, 0.01466], x: 's' })));
   const lossText = words(loss);
   assert.equal(attr(loss, 'data-event'), 'loss');
-  assert.match(loss, /cd-negative">\u22120\.9720%/); assert.match(loss, /cd-negative">\u22120\.1200/);
+  assert.match(loss, /cd-negative">\u22120\.97%/); assert.match(loss, /cd-negative">\u22120\.1200/);
   assert.match(lossText, /0\.028 pp better vs signal/, 'a favourable entry on a losing trade stays green');
   assert.match(lossText, /Exit Signal 1\.420% Actual 1\.466% .*0\.046 pp worse vs signal/);
   assert.match(lossText, /Maximum holding time reached/);
@@ -159,6 +159,14 @@ test('absent or entirely unknown slippage keeps the original spread delta rows',
   assert.equal(await open(encode(v2({ ep: 1, sl: [null, null, null, null] }))), html);
 });
 
+test('closed Details matches the photo return on margin, with a notional fallback', async () => {
+  const margin = words(await open(encode(v2({ r: 0.0018882961964607, rm: 0.0075201135087016 }))));
+  assert.match(margin, /Return on margin \+0\.75%/);
+  assert.doesNotMatch(margin, /0\.1888%|on notional/);
+  const legacy = words(await open(encode(v2({ r: 0.0018882961964607 }))));
+  assert.match(legacy, /Return on notional \+0\.19%/);
+});
+
 test('v2 entry rollback: panic art by reason even with a profit, real leg states, no paired values', async () => {
   const data = v2({ cr: 'partial_entry_rollback', n: 0.012, r: null, f: 0, e: null, u: 1793727673, c: 1793727687, g: [0.00842, null, null, null], q: [7, 1] });
   delete data.x;
@@ -179,7 +187,7 @@ test('v2 scale rollback: a real position closed by the rollback', async () => {
   const text = words(html);
   assert.equal(attr(html, 'data-event'), 'rollback');
   assert.match(text, /SCALE-IN IMBALANCE · LIVE/); assert.match(text, /Protective close Carry could not reconcile the two legs after a scale-in/);
-  assert.match(text, /Holding time 2h 18m 39s/); assert.match(text, /Actual · first lot/); assert.match(html, /cd-negative">\u22120\.4360%/);
+  assert.match(text, /Holding time 2h 18m 39s/); assert.match(text, /Actual · first lot/); assert.match(html, /cd-negative">\u22120\.44%/);
   assert.match(text, /Leverage 3×/); assert.ok(!text.includes('No paired'));
 });
 
@@ -204,9 +212,9 @@ test('v2 unknowns are dashes, never zero or a substitute', async () => {
 });
 
 test('long figures step down instead of overflowing', async () => {
-  const html = await open(encode(v2({ n: -123456.789, r: -1.234567 })));
+  const html = await open(encode(v2({ n: -123456.789, r: -12.345667 })));
   assert.match(html, /cd-amount cd-negative cd-wide cd-wider">\u2212123456\.7890/);
-  assert.match(html, /cd-negative cd-wide">\u2212123\.4567%/);
+  assert.match(html, /cd-negative cd-wide">\u22121234\.57%/);
   assert.match(await open(encode(v2({ n: -1234.5 }))), /cd-amount cd-negative cd-wide">\u22121234\.5000/);
 });
 
@@ -227,7 +235,7 @@ test('open snapshot: forecasts, frozen target, still open', async () => {
   assert.equal(attr(html, 'data-event'), 'open'); assert.equal(attr(html, 'data-result'), 'positive');
   assert.match(text, /OPEN · LIVE/); assert.match(text, /BTC \/ USDT/); assert.match(html, /#1\u2009805\u2009522/);
   assert.match(text, /Expected net \+2\.8500 USDT Forecast · excl\. funding/);
-  assert.match(text, /Expected return \+0\.5700% on notional/); assert.match(html, /cd-positive">\+0\.5700%/);
+  assert.match(text, /Expected return \+0\.57% on notional/); assert.match(html, /cd-positive">\+0\.57%/);
   assert.match(text, /Capital · planned 500\.00 USDT/); assert.match(text, /Leverage 3×/);
   assert.match(text, /Holding · forecast 1h 30m/); assert.match(text, /Funding · forecast \+0\.31 USDT \+0\.06%/);
   assert.match(text, /Signal or target → actual fill/);
@@ -266,13 +274,15 @@ test('the opening card link, once closed, also swaps the exit row to venues', as
 const exitBlock = html => /<section class="cd-fill" aria-label="Exit[\s\S]*?<\/section>/.exec(html)[0];
 
 test('both closed card variants show the same exit execution and venue toggle', async () => {
-  const data = { ex: [0.002, 0.0022, 3, 0.2], sl: [null, null, 0.00015, 0.00005], sf: [0, 2] };
+  const data = { ex: [0.002, 0.00231, 3, 0.2], sl: [null, null, 0.00015, 0.00005], sf: [0, 2] };
   const closed = await open(encode(v2({ ...data, x: 's', xp: 9 })));
   const refreshed = await open(encode(openV2({ ...data, cs: 'c', ct: 1793735993, cg: [0.0042, 0.0063] })));
   const exit = exitBlock(closed);
   assert.equal(exit, exitBlock(refreshed));
-  assert.match(words(exit), /Exit Plan · 3 parts 0\.2000% Actual 0\.2200% .*0\.020 pp worse vs plan Execution cost \+0\.20 USDT/);
-  assert.match(exit, /class="cd-negative">Execution cost \+0\.20 USDT/);
+  assert.match(words(exit), /Exit Plan · 3 parts 0\.2000% Actual 0\.2310% 0\.031 pp worse · \+0\.20 USDT/);
+  assert.match(exit, /aria-label="Exit: 0\.031 pp worse\. Execution cost: \+0\.20 USDT"/);
+  assert.match(exit, /class="cd-exit-cost cd-negative" title="Execution cost: \+0\.20 USDT"/);
+  assert.match(exit, /class="cd-delta-swap" aria-hidden="true"/);
   assert.match(exit, /aria-pressed="false" aria-label="Exit slippage by venue"/);
   assert.match(exit, /class="cd-delta-venues" hidden/);
   assert.match(words(exit), /Bybit \+0\.005% Binance \+0\.015% by venue/);
@@ -282,19 +292,20 @@ test('both closed card variants show the same exit execution and venue toggle', 
 
 test('exit execution preserves null slots and distinguishes savings and zero cost', async () => {
   const partial = exitBlock(await open(encode(v2({ ex: [null, 0.0022, null, -0.2], xp: 3 }))));
-  assert.match(words(partial), /Exit Plan — Actual 0\.2200% .*Not recorded Unavailable Execution cost −0\.20 USDT/);
-  assert.match(partial, /class="cd-positive">Execution cost −0\.20 USDT/);
+  assert.match(words(partial), /Exit Plan — Actual 0\.2200% Not recorded · −0\.20 USDT/);
+  assert.match(partial, /class="cd-exit-cost cd-positive" title="Execution cost: −0\.20 USDT"/);
 
   const unknown = exitBlock(await open(encode(openV2({
     ex: [0.002, null, 1, null], cs: 'c', ct: 1793735993, cg: [0.0042, 0.0063],
   }))));
-  assert.match(words(unknown), /Exit Plan · 1 part 0\.2000% Actual — .*Not recorded Unavailable Execution cost —/);
+  assert.match(words(unknown), /Exit Plan · 1 part 0\.2000% Actual — Not recorded · —/);
+  assert.match(unknown, /class="cd-exit-cost cd-unknown" title="Execution cost: Unavailable"/);
 
   const better = exitBlock(await open(encode(v2({ ex: [0.002, 0.0018, null, -0.2] }))));
-  assert.match(words(better), /0\.020 pp better vs plan Execution cost −0\.20 USDT/);
+  assert.match(words(better), /0\.020 pp better · −0\.20 USDT/);
 
   const flat = exitBlock(await open(encode(v2({ ex: [0, 0, null, 0] }))));
-  assert.match(words(flat), /Exit Plan 0\.0000% Actual 0\.0000% .*No difference vs plan Execution cost 0\.00 USDT/);
+  assert.match(words(flat), /Exit Plan 0\.0000% Actual 0\.0000% No difference · 0\.00 USDT/);
 });
 
 test('an open snapshot ignores exit execution until it closes', async () => {
@@ -307,9 +318,9 @@ test('an open snapshot ignores exit execution until it closes', async () => {
 test('open snapshot: forecast tones, return basis, short holding', async () => {
   const loss = await open(encode(openV2({ n: -1.2, r: -0.0024, f: -0.05, rb: 'm', h: 0.25 }))), text = words(loss);
   assert.equal(attr(loss, 'data-event'), 'open'); assert.equal(attr(loss, 'data-result'), 'negative');
-  assert.match(loss, /cd-amount cd-negative">\u22121\.2000/); assert.match(loss, /cd-negative">\u22120\.2400%/);
+  assert.match(loss, /cd-amount cd-negative">\u22121\.2000/); assert.match(loss, /cd-negative">\u22120\.24%/);
   assert.match(loss, /cd-negative" style="white-space: nowrap">\u22120\.05 /);
-  assert.match(text, /\u22120\.2400% on margin/); assert.ok(!text.includes('on notional'));
+  assert.match(text, /\u22120\.24% on margin/); assert.ok(!text.includes('on notional'));
   assert.match(text, /Holding · forecast 15m/);
   assert.match(words(await open(encode(openV2({ h: 1 })))), /Holding · forecast 1h /);
   assert.match(words(await open(encode(openV2({ h: 26.5 })))), /Holding · forecast 1d 2h 30m/);
