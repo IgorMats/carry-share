@@ -263,6 +263,47 @@ test('the opening card link, once closed, also swaps the exit row to venues', as
   assert.match(words(html), /Bybit \+0\.006% Binance −0\.420% by venue/);
 });
 
+const exitBlock = html => /<section class="cd-fill" aria-label="Exit[\s\S]*?<\/section>/.exec(html)[0];
+
+test('both closed card variants show the same exit execution and venue toggle', async () => {
+  const data = { ex: [0.002, 0.0022, 3, 0.2], sl: [null, null, 0.00015, 0.00005], sf: [0, 2] };
+  const closed = await open(encode(v2({ ...data, x: 's', xp: 9 })));
+  const refreshed = await open(encode(openV2({ ...data, cs: 'c', ct: 1793735993, cg: [0.0042, 0.0063] })));
+  const exit = exitBlock(closed);
+  assert.equal(exit, exitBlock(refreshed));
+  assert.match(words(exit), /Exit Plan · 3 parts 0\.2000% Actual 0\.2200% .*0\.020 pp worse vs plan Execution cost \+0\.20 USDT/);
+  assert.match(exit, /class="cd-negative">Execution cost \+0\.20 USDT/);
+  assert.match(exit, /aria-pressed="false" aria-label="Exit slippage by venue"/);
+  assert.match(exit, /class="cd-delta-venues" hidden/);
+  assert.match(words(exit), /Bybit \+0\.005% Binance \+0\.015% by venue/);
+  assert.match(words(closed), /Signal or plan → actual fill/);
+  assert.match(words(refreshed), /Signal or plan → actual fill/);
+});
+
+test('exit execution preserves null slots and distinguishes savings and zero cost', async () => {
+  const partial = exitBlock(await open(encode(v2({ ex: [null, 0.0022, null, -0.2], xp: 3 }))));
+  assert.match(words(partial), /Exit Plan — Actual 0\.2200% .*Not recorded Unavailable Execution cost −0\.20 USDT/);
+  assert.match(partial, /class="cd-positive">Execution cost −0\.20 USDT/);
+
+  const unknown = exitBlock(await open(encode(openV2({
+    ex: [0.002, null, 1, null], cs: 'c', ct: 1793735993, cg: [0.0042, 0.0063],
+  }))));
+  assert.match(words(unknown), /Exit Plan · 1 part 0\.2000% Actual — .*Not recorded Unavailable Execution cost —/);
+
+  const better = exitBlock(await open(encode(v2({ ex: [0.002, 0.0018, null, -0.2] }))));
+  assert.match(words(better), /0\.020 pp better vs plan Execution cost −0\.20 USDT/);
+
+  const flat = exitBlock(await open(encode(v2({ ex: [0, 0, null, 0] }))));
+  assert.match(words(flat), /Exit Plan 0\.0000% Actual 0\.0000% .*No difference vs plan Execution cost 0\.00 USDT/);
+});
+
+test('an open snapshot ignores exit execution until it closes', async () => {
+  const data = { ct: 1793735993, cg: [0.0018, 0.0031] };
+  const before = await open(encode(openV2(data)));
+  const withExit = await open(encode(openV2({ ...data, ex: [0.002, 0.0022, 3, 0.2] })));
+  assert.equal(withExit, before);
+});
+
 test('open snapshot: forecast tones, return basis, short holding', async () => {
   const loss = await open(encode(openV2({ n: -1.2, r: -0.0024, f: -0.05, rb: 'm', h: 0.25 }))), text = words(loss);
   assert.equal(attr(loss, 'data-event'), 'open'); assert.equal(attr(loss, 'data-result'), 'negative');

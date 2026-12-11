@@ -514,6 +514,13 @@ const CarryDetails = (() => {
     }
     if (d.v === 2) {
       const g = Array.isArray(d.g) ? d.g : [];
+      // A present exit execution tuple owns the comparison, including unknown slots.
+      const ex = Array.isArray(d.ex) ? d.ex : null;
+      const exitExecution = ex && {
+        plan: n(ex[0]), actual: n(ex[1]),
+        parts: Number.isInteger(ex[2]) && ex[2] > 0 ? ex[2] : null,
+        cost: n(ex[3]),
+      };
       // g[0] is the entry reference: with ep 1 the gap of the entry plan's
       // executable prices, the prices the entry was planned and its slippage
       // is measured at; links sent before ep carry the decision midpoint gap
@@ -545,6 +552,7 @@ const CarryDetails = (() => {
           entered: t(d.e), firstFill: null, long: s(d.L), short: s(d.S),
           entryRef: n(g[0]), entryKind, entryFill: n(g[1]), firstLot: d.k === 1,
           exitRef: at != null && n(cg[0]) != null ? n(cg[0]) : target ? n(g[2]) : null, exitKind: target ? 'target' : null, exitParts: null,
+          exitExecution: closedNow ? exitExecution : null,
           exitFill: now, currentAt: closedNow ? null : now != null ? at : null, closedAt: closedNow ? at : null, reached: d.cx === 1,
           legs: null, scaled: 0, slip: slipOf(d.sl, d.sf), move: moveOf(d.pm) };
       }
@@ -558,7 +566,7 @@ const CarryDetails = (() => {
         entered: paired ? entered : null, firstFill: paired ? null : t(d.u), long: s(d.L), short: s(d.S),
         entryRef: n(g[0]), entryKind, entryFill: paired ? n(g[1]) : null, firstLot: d.k === 1,
         exitRef: paired && kind ? n(g[2]) : null, exitKind: kind, exitParts: Number.isInteger(d.xp) && d.xp > 1 ? d.xp : null,
-        exitFill: paired ? n(g[3]) : null,
+        exitExecution, exitFill: paired ? n(g[3]) : null,
         legs: paired ? null : Array.isArray(d.q) ? [legV2(d.q[0]), legV2(d.q[1])] : [null, null],
         scaled: Number.isInteger(d.ns) && d.ns > 0 ? d.ns : 0, slip: paired ? slipOf(d.sl, d.sf) : null, move: paired ? moveOf(d.pm) : null };
     }
@@ -651,7 +659,7 @@ const CarryDetails = (() => {
   // toTarget: an open position's current gap against its exit target, read
   // as the distance left rather than better or worse; the note is its time.
   function comparison(title, refLabel, ref, fillLabel, fill, widerIsBetter, missing,
-    { unavailable = 'Unavailable', toTarget = null, marked = false, slip = '' } = {}) {
+    { unavailable = 'Unavailable', toTarget = null, marked = false, slip = '', cost, digits = 3 } = {}) {
     const delta = ref != null && fill != null ? Math.round((fill - ref) * 1e5) / 1e3 : null;
     // Reached as the notifier decided on unrounded values (cx), or plainly below the target.
     const reached = toTarget && delta != null && (marked || fill < ref);
@@ -660,12 +668,14 @@ const CarryDetails = (() => {
     const basis = refLabel.split(' ')[0].toLowerCase();
     const text = delta == null ? missing : toTarget ? (reached ? 'Target reached' : delta.toFixed(3) + ' pp to target')
       : delta === 0 ? 'No difference' : Math.abs(delta).toFixed(3) + ' pp ' + (good ? 'better' : 'worse');
+    const costText = cost === undefined ? '' : '<br><span class="' + tone(cost == null ? null : -cost)
+      + '">Execution cost ' + (cost == null ? DASH : signed(cost, 2) + ' USDT') + '</span>';
     const deltaRow = (delta == null || good == null ? icon.minus : good ? icon.up : icon.down)
-      + '<span>' + esc(text) + '</span><span>' + (delta == null ? esc(unavailable) : toTarget ? esc(toTarget) : 'vs ' + esc(basis)) + '</span>';
+      + '<span>' + esc(text) + '</span><span>' + (delta == null ? esc(unavailable) : toTarget ? esc(toTarget) : 'vs ' + esc(basis)) + costText + '</span>';
     return '<section class="cd-fill" aria-label="' + esc(title + ': ' + text) + '"><h3>' + esc(title) + '</h3>'
-      + '<div class="cd-comparison"><dl><dt>' + esc(refLabel) + '</dt><dd class="' + (ref == null ? 'cd-unknown' : '') + '">' + pct(ref, 3) + '</dd></dl>'
+      + '<div class="cd-comparison"><dl><dt>' + esc(refLabel) + '</dt><dd class="' + (ref == null ? 'cd-unknown' : '') + '">' + pct(ref, digits) + '</dd></dl>'
       + '<div class="cd-arrow">' + icon.right + '</div>'
-      + '<dl><dt>' + esc(fillLabel) + '</dt><dd class="' + (fill == null ? 'cd-unknown' : cls) + '">' + pct(fill, 3) + '</dd></dl></div>'
+      + '<dl><dt>' + esc(fillLabel) + '</dt><dd class="' + (fill == null ? 'cd-unknown' : cls) + '">' + pct(fill, digits) + '</dd></dl></div>'
       + (slip ? '<button type="button" class="cd-delta cd-delta-toggle ' + cls + '" aria-pressed="false" aria-label="' + esc(title) + ' slippage by venue">'
         + '<span class="cd-delta-main">' + deltaRow + '</span>'
         + '<span class="cd-delta-venues" hidden>' + slip + '<span class="cd-delta-by">by venue</span></span>'
@@ -673,6 +683,14 @@ const CarryDetails = (() => {
         : '<div class="cd-delta ' + cls + '">' + deltaRow + '</div>')
       + '</section>';
   }
+  function exitComparison(d, legacyLabel, legacyMissing) {
+    const slip = slippage(d, 'exit');
+    const ex = d.exitExecution;
+    if (!ex) return comparison('Exit', legacyLabel, d.exitRef, 'Actual', d.exitFill, false, legacyMissing, { slip });
+    const label = ex.parts == null ? 'Plan' : 'Plan · ' + ex.parts + (ex.parts === 1 ? ' part' : ' parts');
+    return comparison('Exit', label, ex.plan, 'Actual', ex.actual, false, 'Not recorded', { slip, cost: ex.cost, digits: 4 });
+  }
+
   const clock = at => new Date(at * 1000).toLocaleTimeString('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' });
 
   const refLabel = kind => kind === 'plan' ? 'Plan' : 'Signal';
@@ -734,10 +752,10 @@ const CarryDetails = (() => {
       + '<div><dt>' + holdingLabel + '</dt><dd class="' + (holding === DASH ? 'cd-unknown' : '') + '">' + esc(holding) + '</dd></div>'
       + '<div><dt>Funding · actual</dt><dd class="' + tone(d.funding) + '">' + signed(d.funding, 4) + (d.funding == null ? '' : ' <span class="cd-unit">USDT</span>') + '</dd></div>'
       + '</dl>'
-      + '<div class="cd-section-title"><h2>Spread execution</h2><span>' + refList(entryRefLabel, d.exitKind === 'plan' ? 'Plan' : 'Signal') + ' → actual fill</span></div>'
+      + '<div class="cd-section-title"><h2>Spread execution</h2><span>' + refList(entryRefLabel, d.exitExecution || d.exitKind === 'plan' ? 'Plan' : 'Signal') + ' → actual fill</span></div>'
       + '<div class="cd-execution">'
       + comparison('Entry', entryRefLabel, d.entryRef, d.firstLot ? 'Actual · first lot' : 'Actual', d.entryFill, true, unpaired ? 'No paired entry' : 'Not recorded', { slip: slippage(d, 'entry') })
-      + comparison('Exit', exitRefLabel, d.exitRef, 'Actual', d.exitFill, false, unpaired ? 'No paired exit' : d.exitFill != null ? 'No recorded ' + exitRefLabel.split(' ')[0].toLowerCase() : 'Not recorded', { slip: slippage(d, 'exit') })
+      + exitComparison(d, exitRefLabel, unpaired ? 'No paired exit' : d.exitFill != null ? 'No recorded ' + exitRefLabel.split(' ')[0].toLowerCase() : 'Not recorded')
       + '</div>'
       + '<div class="cd-section-title"><h2>Position timeline</h2><span>Pacific time</span></div>'
       + '<dl class="cd-lifecycle"><div><dt>' + start[0] + '</dt>' + stamp(start[1]) + '</div><div><dt>Closed</dt>' + stamp(d.closed) + '</div></dl>'
@@ -788,10 +806,10 @@ const CarryDetails = (() => {
       + '<div><dt>' + (held ? 'Holding time' : 'Holding · forecast') + '</dt><dd class="' + (holding === DASH ? 'cd-unknown' : '') + '">' + esc(holding) + '</dd></div>'
       + '<div><dt>Funding · forecast</dt><dd class="' + tone(fValue) + '" style="white-space: nowrap">' + signed(fValue, 2) + (fValue == null ? '' : ' <span class="cd-unit">USDT</span>') + (fShare ? '<span class="cd-pct">' + fShare + '</span>' : '') + '</dd></div>'
       + '</dl>'
-      + '<div class="cd-section-title"><h2>Spread execution</h2><span>' + refList(refLabel(d.entryKind), 'Target') + ' → actual fill</span></div>'
+      + '<div class="cd-section-title"><h2>Spread execution</h2><span>' + refList(refLabel(d.entryKind), d.exitExecution ? 'Plan' : 'Target') + ' → actual fill</span></div>'
       + '<div class="cd-execution">'
       + comparison('Entry', refLabel(d.entryKind), d.entryRef, d.firstLot ? 'Actual · first lot' : 'Actual', d.entryFill, true, 'Not recorded', { slip: slippage(d, 'entry') })
-      + (d.closedAt != null ? comparison('Exit', 'Target', d.exitRef, 'Actual', d.exitFill, false, 'Not recorded', { slip: slippage(d, 'exit') })
+      + (d.closedAt != null ? exitComparison(d, 'Target', 'Not recorded')
         : comparison('Exit', 'Target', d.exitRef, 'Actual', d.currentAt != null ? d.exitFill : null, false, 'Position still open',
           { unavailable: 'Pending', toTarget: d.currentAt != null ? 'as of ' + clock(d.currentAt) : null, marked: d.reached }))
       + '</div>'
