@@ -279,9 +279,9 @@ test('both closed card variants show the same exit execution and venue toggle', 
   const refreshed = await open(encode(openV2({ ...data, cs: 'c', ct: 1793735993, cg: [0.0042, 0.0063] })));
   const exit = exitBlock(closed);
   assert.equal(exit, exitBlock(refreshed));
-  assert.match(words(exit), /Exit Plan · 3 parts 0\.2000% Actual 0\.2310% 0\.031 pp worse · \+0\.20 USDT/);
-  assert.match(exit, /aria-label="Exit: 0\.031 pp worse\. Execution cost: \+0\.20 USDT"/);
-  assert.match(exit, /class="cd-exit-cost cd-negative" title="Execution cost: \+0\.20 USDT"/);
+  assert.match(words(exit), /Exit Plan · 3 parts 0\.2000% Actual 0\.2310% 0\.031 pp worse · −0\.20 USDT/);
+  assert.match(exit, /aria-label="Exit: 0\.031 pp worse\. Slippage impact: −0\.20 USDT"/);
+  assert.match(exit, /class="cd-exit-cost cd-negative" title="Slippage impact: −0\.20 USDT"/);
   assert.match(exit, /class="cd-delta-swap" aria-hidden="true"/);
   assert.match(exit, /aria-pressed="false" aria-label="Exit slippage by venue"/);
   assert.match(exit, /class="cd-delta-venues" hidden/);
@@ -292,17 +292,17 @@ test('both closed card variants show the same exit execution and venue toggle', 
 
 test('exit execution preserves null slots and distinguishes savings and zero cost', async () => {
   const partial = exitBlock(await open(encode(v2({ ex: [null, 0.0022, null, -0.2], xp: 3 }))));
-  assert.match(words(partial), /Exit Plan — Actual 0\.2200% Not recorded · −0\.20 USDT/);
-  assert.match(partial, /class="cd-exit-cost cd-positive" title="Execution cost: −0\.20 USDT"/);
+  assert.match(words(partial), /Exit Plan — Actual 0\.2200% Not recorded · \+0\.20 USDT/);
+  assert.match(partial, /class="cd-exit-cost cd-positive" title="Slippage impact: \+0\.20 USDT"/);
 
   const unknown = exitBlock(await open(encode(openV2({
     ex: [0.002, null, 1, null], cs: 'c', ct: 1793735993, cg: [0.0042, 0.0063],
   }))));
   assert.match(words(unknown), /Exit Plan · 1 part 0\.2000% Actual — Not recorded · —/);
-  assert.match(unknown, /class="cd-exit-cost cd-unknown" title="Execution cost: Unavailable"/);
+  assert.match(unknown, /class="cd-exit-cost cd-unknown" title="Slippage impact: Unavailable"/);
 
   const better = exitBlock(await open(encode(v2({ ex: [0.002, 0.0018, null, -0.2] }))));
-  assert.match(words(better), /0\.020 pp better · −0\.20 USDT/);
+  assert.match(words(better), /0\.020 pp better · \+0\.20 USDT/);
 
   const flat = exitBlock(await open(encode(v2({ ex: [0, 0, null, 0] }))));
   assert.match(words(flat), /Exit Plan 0\.0000% Actual 0\.0000% No difference · 0\.00 USDT/);
