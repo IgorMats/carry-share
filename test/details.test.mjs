@@ -525,3 +525,54 @@ test('daily fees include positive rebates and entry size follows compact roundin
   assert.match(words(html), /Fees \+1\.00 Funding 0\.00 Entry notional 1,000\.13/);
   assert.match(words(html), /Venue 1 0 2\.67/);
 });
+
+const timelineHtml = html => /<ol class="cd-lifecycle cd-timeline"[^>]*>[\s\S]*?<\/ol>/.exec(html)?.[0];
+const timelineLabels = html => [...html.matchAll(/class="event-label">([^<]+)/g)].map(match => match[1]);
+const timelineDetails = html => [...html.matchAll(/class="event-detail">([^<]+)/g)].map(match => match[1]);
+
+test('retained scale-in renders the compact same-day timeline on closing Details', async () => {
+  const html = await open(encode(v2({ tl: [594.61, 0.01216, [[1793730000, 609.90, 0.01774]]] })));
+  const timeline = timelineHtml(html);
+  assert.match(html, /Position timeline<\/h2><span>03 Nov 2026 · PST/);
+  assert.deepEqual(timelineLabels(timeline), ['Opened', 'Scale-in', 'Closed']);
+  assert.deepEqual(timelineDetails(timeline), ['594.61 USDT · 1.216%', '+609.90 USDT · 1.774%']);
+  assert.equal([...timeline.matchAll(/<time datetime="[^"]+">\d\d:\d\d:\d\d<\/time>/g)].length, 3);
+});
+
+test('open and refreshed-to-closed Details sort scale-ins, show dates, and preserve nullable metrics', async () => {
+  const earlier = 1793730000, later = earlier + 86400, close = later + 60;
+  const data = v2({ st: 'o', c: null, ct: later + 30,
+    tl: [null, 0, [[later, null, null], [earlier, 1234.56, null]]] });
+  const openTimeline = timelineHtml(await open(encode(data)));
+  assert.deepEqual(timelineLabels(openTimeline), ['Opened', 'Scale-in', 'Scale-in', 'Still open']);
+  assert.deepEqual(timelineDetails(openTimeline), ['0.000%', '+1,234.56 USDT']);
+  assert.match(words(openTimeline), /03 Nov 2026 · PST .*04 Nov 2026 · PST Still open/);
+  assert.equal([...openTimeline.matchAll(/<time /g)].length, 3);
+
+  const closedTimeline = timelineHtml(await open(encode({ ...data, ct: close, cs: 'c' })));
+  assert.deepEqual(timelineLabels(closedTimeline), ['Opened', 'Scale-in', 'Scale-in', 'Closed']);
+  assert.match(words(closedTimeline), /Closed \d\d:\d\d:\d\d 04 Nov 2026 · PST/);
+  assert.equal([...closedTimeline.matchAll(/<time /g)].length, 4);
+});
+
+test('earlier scale-in count is shown between Opened and the first retained scale-in', async () => {
+  for (const [count, line] of [[1, '1 earlier scale-in'], [3, '3 earlier scale-ins']]) {
+    const html = timelineHtml(await open(encode(v2({ tl: [null, null, [[1793730000, null, null]], count] }))));
+    assert.ok(words(html).includes('Opened 09:41:14 ' + line + ' Scale-in'));
+    assert.deepEqual(timelineDetails(html), [line]);
+  }
+  const invalidCount = timelineHtml(await open(encode(v2({ tl: [null, null, [[1793730000, null, null]], 1.5] }))));
+  assert.doesNotMatch(invalidCount, /earlier scale-in/);
+});
+
+test('an unpaired rollback or timeline without retained scale-ins uses the legacy layout', async () => {
+  const tl = [null, null, [[1793730000, null, null]], 3];
+  const rollback = await open(encode(v2({ cr: 'partial_entry_rollback', tl })));
+  assert.equal(timelineHtml(rollback), undefined);
+  assert.match(rollback, /<dt>Entry attempt<\/dt>/);
+  const empty = await open(encode(v2({ tl: [594.61, 0.01216, [], 3] })));
+  assert.equal(timelineHtml(empty), undefined);
+  const protective = await open(encode(v2({ cr: 'scale_rollback_failed', tl })));
+  assert.deepEqual(timelineLabels(timelineHtml(protective)), ['Opened', 'Scale-in', 'Closed']);
+  assert.match(protective, /Protective close/);
+});

@@ -166,6 +166,19 @@
   .cd-delta-swap svg { width: 12px; height: 12px; }
 
   .cd-lifecycle { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 0; padding-bottom: 19px; border-bottom: 1px solid var(--line); }
+  .cd-lifecycle.cd-timeline { display: block; list-style: none; padding: 0 0 15px; }
+  .cd-timeline li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 10px; padding: 0 0 15px 21px; }
+  .cd-timeline li:last-child { padding-bottom: 0; }
+  .cd-timeline li:not(:last-child)::after { content: ""; position: absolute; left: 4px; top: 11px; height: calc(100% - 5px); width: 1px; background: var(--line); }
+  .cd-timeline li::before { position: absolute; content: ""; left: 0; top: 6px; width: 9px; height: 9px; border: 1px solid var(--dim); border-radius: 50%; background: var(--bg); z-index: 1; box-sizing: border-box; }
+  .cd-timeline .cd-scale::before { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-tint); }
+  .cd-timeline .cd-earlier { grid-template-columns: 1fr; }
+  .cd-timeline .cd-earlier::before { content: none; }
+  .cd-timeline .cd-earlier::after { top: 0; height: calc(100% + 6px); }
+  .cd-timeline .event-label { font-size: 12px; font-weight: 750; }
+  .cd-timeline .cd-scale .event-label { color: var(--gold); }
+  .cd-timeline .event-detail { color: var(--dim); font-size: 11px; display: block; margin-top: 2px; line-height: 1.55; }
+  .cd-timeline time { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
   .cd-lifecycle dd { font-size: 13px; font-weight: 600; }
   .cd-date { display: block; color: var(--dim); font-size: 11px; font-weight: 400; margin-top: 2px; }
   .cd-close { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 17px 0; }
@@ -498,6 +511,21 @@ const CarryDetails = (() => {
     </article>`;
   }
 
+  function timelineOf(tl, start, end) {
+    if (!Array.isArray(tl) || !Array.isArray(tl[2])) return null;
+    const notional = value => n(value) > 0 ? value : null;
+    const scales = [];
+    for (const row of tl[2]) {
+      if (!Array.isArray(row)) continue;
+      const at = t(row[0]);
+      if (at == null || at > 8640000000000 || at < start || (end != null && at > end)) continue;
+      scales.push({ at, notional: notional(row[1]), spread: n(row[2]) });
+    }
+    if (!scales.length) return null;
+    scales.sort((a, b) => a.at - b.at);
+    return { notional: notional(tl[0]), spread: n(tl[1]), scales, earlier: Number.isSafeInteger(tl[3]) && tl[3] > 0 ? tl[3] : 0 };
+  }
+
   /** Normalize the position and daily report wire formats. */
   function normalize(d) {
     if (!d || typeof d !== 'object') throw new Error('Unrecognized link data');
@@ -551,7 +579,7 @@ const CarryDetails = (() => {
           ? { at: t(fn[0]), next: t(fn[1]), net: n(fn[2]), notional: t(fn[3]) } : null;
         return { ...base, version: 2, open: true, reason: null, closed: null, paired: true,
           ret: n(d.r), retBasis: d.rb === 'm' ? 'margin' : 'notional', retDigits: 2, funding: n(d.f), hours: hrs(d.h),
-          fundingNow,
+          fundingNow, timeline: timelineOf(d.tl, t(d.e) ?? base.opened, closedNow ? at : null),
           // ut: when the notifier built this open link; the holding time runs to it.
           updatedAt: closedNow ? null : t(d.ut),
           // pn: the current net P&L at the refresh, while open.
@@ -570,7 +598,7 @@ const CarryDetails = (() => {
       const legV2 = v => { const c = code(v), fill = c & 3, flat = c >= 4 && fill > 1; return fill === 0 ? null : (['', 'none', 'partial', 'full'][fill] + (flat ? '-flat' : '')); };
       const kind = d.x === 's' ? 'signal' : d.x === 'p' ? 'plan' : null;
       const marginReturn = n(d.rm);
-      return { ...base, version: 2, paired, ret: paired ? marginReturn ?? n(d.r) : null,
+      return { ...base, version: 2, paired, timeline: paired ? timelineOf(d.tl, entered ?? base.opened, base.closed) : null, ret: paired ? marginReturn ?? n(d.r) : null,
         retBasis: marginReturn == null ? 'notional' : 'margin', retDigits: 2, funding: n(d.f),
         entered: paired ? entered : null, firstFill: paired ? null : t(d.u), long: s(d.L), short: s(d.S),
         entryRef: n(g[0]), entryKind, entryFill: paired ? n(g[1]) : null, firstLot: d.k === 1,
@@ -599,13 +627,47 @@ const CarryDetails = (() => {
   const hoursText = h => { if (h == null) return DASH; const minutes = Math.round(h * 60); return minutes ? duration(0, minutes * 60) : '0m'; };
   const ZONE = 'America/Los_Angeles';
   const zoneName = at => new Intl.DateTimeFormat('en-US', { timeZone: ZONE, timeZoneName: 'short' }).formatToParts(new Date(at * 1000)).find(p => p.type === 'timeZoneName')?.value ?? 'PT';
+  const stampDay = date => date.toLocaleDateString('en-GB', { timeZone: ZONE, day: '2-digit', month: 'short', year: 'numeric' });
+  const stampClock = date => date.toLocaleTimeString('en-GB', { timeZone: ZONE, hour12: false });
   const stamp = at => {
     if (at == null) return '<dd class="cd-unknown">' + DASH + '</dd>';
     const date = new Date(at * 1000);
-    const clock = date.toLocaleTimeString('en-GB', { timeZone: ZONE, hour12: false });
-    const day = date.toLocaleDateString('en-GB', { timeZone: ZONE, day: '2-digit', month: 'short', year: 'numeric' });
-    return '<dd><time datetime="' + esc(date.toISOString()) + '">' + esc(clock) + '<span class="cd-date">' + esc(day) + ' · ' + esc(zoneName(at)) + '</span></time></dd>';
+    return '<dd><time datetime="' + esc(date.toISOString()) + '">' + esc(stampClock(date)) + '<span class="cd-date">' + esc(stampDay(date)) + ' · ' + esc(zoneName(at)) + '</span></time></dd>';
   };
+  function renderTimeline(timeline, [startLabel, startAt], endAt, stillOpen = false) {
+    const heading = subtitle => '<div class="cd-section-title"><h2>Position timeline</h2><span>' + esc(subtitle) + '</span></div>';
+    if (!timeline) {
+      return heading('Pacific time') + '<dl class="cd-lifecycle"><div><dt>' + startLabel + '</dt>' + stamp(startAt)
+        + '</div><div><dt>Closed</dt>' + (stillOpen ? '<dd class="cd-unknown">Still open</dd>' : stamp(endAt)) + '</div></dl>';
+    }
+    const events = [
+      { label: startLabel, at: startAt, notional: timeline.notional, spread: timeline.spread },
+      ...timeline.scales.map(scale => ({ ...scale, label: 'Scale-in', add: true })),
+      { label: stillOpen ? 'Still open' : 'Closed', at: endAt },
+    ];
+    const dates = events.map(({ at }) => at == null ? null : new Date(at * 1000));
+    const firstDay = dates[0] && stampDay(dates[0]);
+    const singleDay = firstDay && dates.every(date => !date || stampDay(date) === firstDay);
+    const rows = events.map(({ label, at, add, notional, spread }, i) => {
+      const detail = [
+        notional == null ? null : (add ? '+' : '') + money(notional) + ' USDT',
+        spread == null ? null : pct(spread, 3),
+      ].filter(Boolean).join(' · ');
+      const date = dates[i];
+      const time = date
+        ? '<time datetime="' + esc(date.toISOString()) + '">' + esc(stampClock(date))
+          + (singleDay ? '' : '<span class="cd-date">' + esc(stampDay(date) + ' · ' + zoneName(at)) + '</span>') + '</time>'
+        : stillOpen && i === events.length - 1 ? '' : '<span class="cd-unknown">' + DASH + '</span>';
+      return '<li' + (add ? ' class="cd-scale"' : '') + '><div><div class="event-label">' + label + '</div>'
+        + (detail ? '<div class="event-detail">' + esc(detail) + '</div>' : '') + '</div>' + time + '</li>';
+    });
+    if (timeline.earlier) {
+      const count = timeline.earlier;
+      rows.splice(1, 0, '<li class="cd-earlier"><span class="event-detail">' + count + ' earlier scale-in' + (count === 1 ? '' : 's') + '</span></li>');
+    }
+    return heading(singleDay ? firstDay + ' · ' + zoneName(startAt) : 'Pacific time')
+      + '<ol class="cd-lifecycle cd-timeline" role="list">' + rows.join('') + '</ol>';
+  }
   const modeLabel = m => ({ live: 'LIVE', paper: 'PAPER', mixed: 'MIXED', simulation: 'SIMULATION' })[m] ?? (m ? m.toUpperCase() : '');
   const reasons = {
     basis_target_reached: 'Spread target reached', planned_net_reached: 'Planned net reached',
@@ -774,8 +836,7 @@ const CarryDetails = (() => {
       + comparison('Entry', entryRefLabel, d.entryRef, d.firstLot ? 'Actual · first lot' : 'Actual', d.entryFill, true, unpaired ? 'No paired entry' : 'Not recorded', { slip: slippage(d, 'entry') })
       + exitComparison(d, exitRefLabel, unpaired ? 'No paired exit' : d.exitFill != null ? 'No recorded ' + exitRefLabel.split(' ')[0].toLowerCase() : 'Not recorded')
       + '</div>'
-      + '<div class="cd-section-title"><h2>Position timeline</h2><span>Pacific time</span></div>'
-      + '<dl class="cd-lifecycle"><div><dt>' + start[0] + '</dt>' + stamp(start[1]) + '</div><div><dt>Closed</dt>' + stamp(d.closed) + '</div></dl>'
+      + renderTimeline(d.timeline, start, d.closed)
       + '<div class="cd-close"><div><div class="cd-close-label">Close reason</div><p>' + esc(reasonText(d.reason)) + '</p></div><div class="cd-close-mark" aria-hidden="true">' + (rollback ? icon.rewind : result === 'positive' ? icon.check : icon.minus) + '</div></div>'
       + '<div class="cd-footer"><span>' + (d.funding != null ? 'Net includes recorded funding' : 'Funding not fully recorded') + '</span><span>Snapshot at notification · ' + esc(zone) + '</span></div>'
       + '</div></article>';
@@ -830,8 +891,7 @@ const CarryDetails = (() => {
         : comparison('Exit', 'Target', d.exitRef, 'Actual', d.currentAt != null ? d.exitFill : null, false, 'Position still open',
           { unavailable: 'Pending', toTarget: d.currentAt != null ? 'as of ' + clock(d.currentAt) : null, marked: d.reached }))
       + '</div>'
-      + '<div class="cd-section-title"><h2>Position timeline</h2><span>Pacific time</span></div>'
-      + '<dl class="cd-lifecycle"><div><dt>' + start[0] + '</dt>' + stamp(start[1]) + '</div><div><dt>Closed</dt>' + (d.closedAt != null ? stamp(d.closedAt) : '<dd class="cd-unknown">Still open</dd>') + '</div></dl>'
+      + renderTimeline(d.timeline, start, d.closedAt, d.closedAt == null)
       + '<div class="cd-close"><div><div class="cd-close-label">Status</div><p>' + (d.closedAt != null ? 'Closed' : d.currentAt != null ? 'Open' : 'Open at notification') + '</p></div><div class="cd-close-mark" aria-hidden="true">' + icon.clock + '</div></div>'
       + '<div class="cd-footer"><span>Forecast frozen at entry · excludes later scale-ins</span><span>' + (d.closedAt != null ? 'Updated at close' : d.currentAt != null ? 'Updated ' + esc(clock(d.currentAt)) : 'Snapshot at opening') + ' · ' + esc(zone) + '</span></div>'
       + '</div></article>';
